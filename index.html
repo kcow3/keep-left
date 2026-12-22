@@ -92,8 +92,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 <div id="page" hidden></div>
 <script id="content">
 /* ===== CONTENT: everything she reads. Change texts here, not in the game code. =====
-   Every text has English (en) and Czech (cz). A rule is "draft" until it has been reviewed. */
-const VERSION={no:"0.4.0",date:"2026-12-22",stage:0};
+   Every text has English (en) and Czech (cz). A rule or tip card is "draft" until it has been reviewed. */
+const VERSION={no:"0.4.1",date:"2026-12-22",stage:0};
 
 const UI={
  name:{en:"Keep Left",cz:"Keep Left"},
@@ -176,29 +176,29 @@ const HADI={
 };
 
 const RULES=[
- {id:"keep-left",items:["LEFT-1"],status:"draft",source:"K53",
+ {id:"keep-left",items:["LEFT-1"],status:"reviewed",source:"K53",
   title:{en:"Keep left",cz:"Jezdi vlevo"},
   rule:{en:"In South Africa you drive on the left side of the road. You sit on the right, so the middle of the road is on your side of the car.",
         cz:"V Jižní Africe se jezdí po levé straně silnice. Sedíš vpravo, takže střed silnice je na tvé straně auta."},
   czech:{en:"You drive on the right and sit on the left. Here everything is mirrored.",cz:"Jezdí se vpravo a sedí se vlevo. Tady je všechno zrcadlově obráceně."}},
- {id:"no-centre-line",items:["LEFT-1"],status:"draft",source:"K53",
+ {id:"no-centre-line",items:["LEFT-1"],status:"reviewed",source:"K53",
   title:{en:"Streets with no centre line",cz:"Ulice bez střední čáry"},
   rule:{en:"Many quiet streets have no line in the middle. Stay in the left half of the road anyway, even when nobody is coming.",
         cz:"Mnoho klidných ulic nemá uprostřed čáru. I tak zůstaň v levé polovině silnice, i když nikdo nejede."},
   czech:{en:"You keep to the right half of the road.",cz:"Držíš se v pravé polovině silnice."}},
- {id:"pass-parked",items:["LEFT-1"],status:"draft",source:"K53",
+ {id:"pass-parked",items:["LEFT-1"],status:"reviewed",source:"K53",
   title:{en:"Something is blocking your lane",cz:"Něco blokuje tvůj pruh"},
-  rule:{en:"To drive around it, you have to use the other side of the road. Oncoming cars go first. Wait until the road is clear, then go.",
-        cz:"Když chceš překážku objet, musíš do protisměru. Protijedoucí auta mají přednost. Počkej, až bude silnice volná, a pak jeď."}},
- {id:"back-to-left",items:["LEFT-1"],status:"draft",source:"K53",
+  rule:{en:"To drive around it, you have to use the other side of the road. Oncoming cars go first. Wait until the road is clear, check your mirrors, indicate right, then go.",
+        cz:"Když chceš překážku objet, musíš do protisměru. Protijedoucí auta mají přednost. Počkej, až bude silnice volná, zkontroluj zrcátka, dej blinkr doprava a pak jeď."}},
+ {id:"back-to-left",items:["LEFT-1"],status:"reviewed",source:"K53",
   title:{en:"Move back to the left",cz:"Vrať se vlevo"},
-  rule:{en:"After you pass something, move back into the left lane as soon as there is room. This is easy to forget when you're used to driving on the right.",
-        cz:"Po objetí překážky se vrať do levého pruhu, jakmile je tam místo. Když máš zvyk jezdit vpravo, snadno se na to zapomene."},
+  rule:{en:"After you pass something, indicate left and move back into the left lane as soon as there is room. This is easy to forget when you're used to driving on the right.",
+        cz:"Po objetí překážky dej blinkr doleva a vrať se do levého pruhu, jakmile je tam místo. Když máš zvyk jezdit vpravo, snadno se na to zapomene."},
   czech:{en:"You move back to the right.",cz:"Vracíš se doprava."}}
 ];
 
 const TIPS=[
- {id:"right-hand-drive",item:"LEFT-5",stage:0,pic:"cabin",
+ {id:"right-hand-drive",item:"LEFT-5",status:"reviewed",stage:0,pic:"cabin",
   title:{en:"The driver sits on the right",cz:"Řidič sedí vpravo"},
   text:[{en:"The steering wheel is on the right side of the car, and the gear lever is at your left hand.",cz:"Volant je na pravé straně auta a řadicí páku máš po levé ruce."},
    {en:"The pedals are in the same order as in Czechia: clutch, brake, accelerator.",cz:"Pedály jsou ve stejném pořadí jako v Česku: spojka, brzda, plyn."},
@@ -513,7 +513,7 @@ function checkContent(C){
  const walk=(o,path)=>{if(!o||typeof o!=="object")return;if("en"in o||"cz"in o){for(const l of["en","cz"])if(typeof o[l]!=="string"||!o[l].trim())bad.push(path+": no "+l+" text");return}for(const k in o)walk(o[k],path+"."+k)};
  for(const k of["UI","HADI","RULES","TIPS","DRIVES","AREAS","QUIZ"])walk(C[k],k);
  for(const r of C.RULES){for(const f of["title","rule"])if(!r[f])bad.push("rule "+r.id+": no "+f);if(!["draft","reviewed"].includes(r.status))bad.push("rule "+r.id+": status");if(!r.source)bad.push("rule "+r.id+": source");r.items.forEach(i=>cat.has(i)||bad.push("rule "+r.id+": unknown item "+i))}
- for(const t of C.TIPS)if(!cat.has(t.item))bad.push("tip "+t.id+": unknown item");
+ for(const t of C.TIPS){if(!cat.has(t.item))bad.push("tip "+t.id+": unknown item");if(!["draft","reviewed"].includes(t.status))bad.push("tip "+t.id+": status")}
  for(const s of C.DRIVES){
   const pts=ids(s.points);s.rules.forEach(r=>rules.has(r)||bad.push(s.id+": unknown rule "+r));(s.tips||[]).forEach(t=>tips.has(t)||bad.push(s.id+": unknown tip "+t));
   s.steps.forEach(c=>c.do==="ask"&&!pts.has(c.point)&&bad.push(s.id+": unknown point "+c.point));
@@ -935,7 +935,7 @@ function review(){
  $("page").innerHTML=`<div class="in">${btn("closeReview","Close","big")}<h1>Review</h1><p>${RULES.filter(r=>r.status==="reviewed").length} of ${RULES.length} rules are reviewed. ${bad.length?"Problems found: "+bad.join("; "):"The automatic content check found no problems."}</p>
  <h2>Rules</h2>${RULES.map(r=>`<div class="box ${r.status==="reviewed"?"ok":"local"}"><h3>${r.id}: ${r.status}</h3><p class="small">${r.items.join(", ")}. Source: ${r.source}</p>${both(r.title,x=>"<b>"+x+"</b>")}${both(r.rule)}${r.local?"<h3>What you will see</h3>"+both(r.local):""}${r.czech?"<h3>In Czechia</h3>"+both(r.czech):"<p class='small'>No Czech comparison.</p>"}</div>`).join("")}
  <h2>Drives</h2>${DRIVES.map(d=>d.points.map(p=>`<div class="box"><h3>${d.title.en}, ${p.id}</h3>${both(p.ask)}${p.options.map(o=>`<div>${o.ok?"<b>Right</b>":"Wrong"} (${o.rule})${both(o.text)}${o.result?both(o.result):""}</div>`).join("")}</div>`).join("")).join("")}
- <h2>Tip cards</h2>${TIPS.map(t=>`<div class="box"><h3>${t.id} (${t.item})</h3>${both(t.title,x=>"<b>"+x+"</b>")}${t.text.map(x=>both(x)).join("")}</div>`).join("")}
+ <h2>Tip cards</h2>${TIPS.map(t=>`<div class="box ${t.status==="reviewed"?"ok":"local"}"><h3>${t.id}: ${t.status}</h3><p class="small">${t.item}</p>${both(t.title,x=>"<b>"+x+"</b>")}${t.text.map(x=>both(x)).join("")}</div>`).join("")}
  <h2>Hadi's lines</h2>${Object.entries(HADI).map(([k,l])=>`<div class="box"><h3>${k}</h3>${l.map(x=>both(x)).join("")}</div>`).join("")}
  <h2>Topics (${cov.length})</h2><div class="wide"><table><tr><th>Topic</th><th>Stage</th><th>How</th><th>Taught in</th></tr>${cov.map(c=>`<tr><td>${c.id} ${c.topic}</td><td>${c.stage}</td><td>${c.how.split("").join(", ")}</td><td>${[...c.by.S,...c.by.Q,...c.by.T].join(", ")||(c.due?"<b>MISSING</b>":"later")}</td></tr>`).join("")}</table></div>${btn("closeReview","Close","big")}</div>`;
  $("page").hidden=false;$("page").scrollTop=0;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-22)
+- The rules about passing something in your lane now mention mirrors and indicating.
+- All 4 rules and the tip card have been reviewed.
+
 ## 0.4.0 (2026-12-22)
 - Realistic turning: the front wheels steer, the back follows, and the car no longer slides or spins on the spot. Its shadow turns too.
 - The indicator comes on before the car starts to move over.
