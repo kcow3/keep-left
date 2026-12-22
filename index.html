@@ -93,7 +93,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 <script id="content">
 /* ===== CONTENT: everything she reads. Change texts here, not in the game code. =====
    Every text has English (en) and Czech (cz). A rule is "draft" until it has been reviewed. */
-const VERSION={no:"0.3.1",date:"2026-12-22",stage:0};
+const VERSION={no:"0.4.0",date:"2026-12-22",stage:0};
 
 const UI={
  name:{en:"Keep Left",cz:"Keep Left"},
@@ -216,11 +216,11 @@ const DRIVES=[
    {do:"ask",point:"side"},
    {do:"spawn",id:"red",kind:"red",lane:"R",ahead:620,v:85},
    {do:"to",s:760},
-   {do:"spawn",id:"blue",kind:"blue",lane:"R",ahead:440,v:80},
+   {do:"spawn",id:"blue",kind:"blue",lane:"R",ahead:580,v:50},
    {do:"go",dist:140},
    {do:"ask",point:"noline"},
    {do:"to",s:1300},
-   {do:"stopAt",s:1632},
+   {do:"stopAt",s:1600},
    {do:"ask",point:"van"},
    {do:"go",dist:12},
    {do:"ask",point:"return"},
@@ -231,11 +231,11 @@ const DRIVES=[
    {id:"side",kind:"choice",
     ask:{en:"You're leaving home. Which side of the road do you drive on?",cz:"Vyjíždíš z domova. Po které straně silnice pojedeš?"},
     options:[
-     {id:"left",ok:true,rule:"keep-left",text:{en:"The left side",cz:"Po levé straně"},then:[{do:"drive",lane:"L",v:90},{do:"go",dist:150}]},
+     {id:"left",ok:true,rule:"keep-left",text:{en:"The left side",cz:"Po levé straně"},then:[{do:"drive",lane:"L",v:90},{do:"go",dist:190}]},
      {id:"right",rule:"keep-left",text:{en:"The right side",cz:"Po pravé straně"},
       result:{en:"You would drive straight towards the oncoming cars. This driver had to stop for you.",cz:"Takhle pojedeš přímo proti ostatním autům. Tento řidič kvůli tobě musel zastavit."},
       then:[{do:"drive",lane:"R",v:90},{do:"spawn",id:"w",kind:"red",lane:"R",ahead:430,v:80},{do:"stuck"}]}]},
-   {id:"noline",kind:"choice",
+   {id:"noline",kind:"choice",view:470,
     ask:{en:"The line in the middle has ended, and a car is coming. Where do you drive?",cz:"Čára uprostřed skončila a proti tobě jede auto. Kudy pojedeš?"},
     options:[
      {id:"middle",rule:"no-centre-line",text:{en:"Down the middle",cz:"Prostředkem"},
@@ -245,11 +245,11 @@ const DRIVES=[
      {id:"right",rule:"no-centre-line",text:{en:"In the right half",cz:"V pravé polovině"},
       result:{en:"That is the side for oncoming cars. The other driver had to stop.",cz:"To je strana pro protijedoucí auta. Druhý řidič musel zastavit."},
       then:[{do:"drive",lane:"R",v:80},{do:"stuck"}]}]},
-   {id:"van",kind:"timing",clear:590,behind:40,every:15,
-    traffic:[{at:0,ahead:330,kind:"white"},{at:0,ahead:470,kind:"green"},{at:15,ahead:760,kind:"red"},{at:16.6,ahead:760,kind:"blue"}],v:65,
+   {id:"van",kind:"timing",clear:700,behind:40,every:27,
+    traffic:[{at:0,ahead:300,kind:"white"},{at:0,ahead:420,kind:"green"},{at:17,ahead:830,kind:"red"},{at:18.6,ahead:830,kind:"blue"}],v:50,
     ask:{en:"A delivery van is blocking your lane. Tap Go when it's safe to drive around it.",cz:"Dodávka blokuje tvůj pruh. Klepni na Jet, až ji půjde bezpečně objet."},
     options:[
-     {id:"go",ok:true,rule:"pass-parked",text:{en:"Go",cz:"Jet"},then:[{do:"drive",lane:"R",v:115},{do:"to",s:1836}]},
+     {id:"go",ok:true,rule:"pass-parked",text:{en:"Go",cz:"Jet"},then:[{do:"drive",lane:"R",v:115},{do:"to",s:1800}]},
      {id:"early",rule:"pass-parked",text:{en:"Go too soon",cz:"Jet moc brzy"},
       result:{en:"That was too soon. An oncoming car was still too close.",cz:"To bylo moc brzy. Protijedoucí auto bylo ještě příliš blízko."},
       then:[{do:"drive",lane:"R",v:100},{do:"stuck"}]}]},
@@ -262,7 +262,7 @@ const DRIVES=[
      {id:"middle",rule:"back-to-left",text:{en:"Move to the middle",cz:"Přejedu doprostřed"},
       result:{en:"In the middle you still block the oncoming cars. The next driver had to stop for you.",cz:"Uprostřed pořád překážíš protijedoucím autům. Další řidič kvůli tobě musel zastavit."},
       then:[{do:"drive",lane:"M",v:90},{do:"spawn",id:"w",kind:"blue",lane:"R",ahead:430,v:80},{do:"stuck"}]},
-     {id:"left",ok:true,rule:"back-to-left",text:{en:"Move back to the left",cz:"Vrátím se vlevo"},then:[{do:"drive",lane:"L",v:110},{do:"go",dist:150}]}]}
+     {id:"left",ok:true,rule:"back-to-left",text:{en:"Move back to the left",cz:"Vrátím se vlevo"},then:[{do:"drive",lane:"L",v:110,signal:.5},{do:"go",dist:310}]}]}
   ]}
 ];
 const AREAS=[
@@ -393,21 +393,32 @@ const LANE={L:-24,M:0,R:24},SIZE={me:[17,34],van:[18,38],taxi:[16,31],car:[15,25
 const half=k=>SIZE[k]||SIZE.car;
 const near=(v,to,step)=>v<to?Math.min(to,v+step):Math.max(to,v-step);
 
+/* her car is steered like a real one: the front wheels turn and the back wheels follow, so it can only go where it points.
+   The indicator comes on first. AXLE = middle of the car to the back wheels, BASE = between the wheels */
+const AXLE=21,BASE=42,LOCK=.6,SIGNAL=.9;
+function steer(sim,vt,dt){
+ const me=sim.me,[mw,mh]=SIZE.me,far=me.xt-me.x,side=Math.abs(far)>5?Math.sign(far):0,limit=(v,m)=>Math.max(-m,Math.min(m,v));
+ if(me.xt!==me.aim){me.aim=me.xt;me.wait=side&&me.ind!==side?me.sig||SIGNAL:0;me.still=me.v<3}
+ me.ind=side||me.pre||0;
+ let x=me.x-AXLE*Math.sin(me.yaw),s=me.s-AXLE*Math.cos(me.yaw);
+ const wait=me.wait>0,look=limit(Math.max(70,me.v*.85),140),to=limit((wait?me.from:me.xt)-x,look*.8);
+ if(wait){me.wait-=dt;if(me.still)vt=0}else me.from=me.xt;
+ me.steer=near(me.steer||0,limit(Math.atan(2*BASE*Math.sin(Math.asin(to/look)-me.yaw)/look),LOCK),2.4*dt);
+ if(side&&!wait){vt=Math.min(vt,115);for(const c of sim.cars){const [w,h]=half(c.kind),n=me.x+side*8;
+  if(!c.parked&&Math.abs(c.s-me.s)<mh+h+16&&Math.abs(c.x-n)<mw+w+3&&Math.abs(c.x-n)<Math.abs(c.x-me.x)){vt=0;me.blocked=true;hoot(sim,c)}}}
+ me.v=near(me.v,vt,(vt<me.v?230:100)*dt);
+ me.yaw+=me.v/BASE*Math.tan(me.steer)*dt;x+=me.v*Math.sin(me.yaw)*dt;s+=me.v*Math.cos(me.yaw)*dt;
+ me.x=x+AXLE*Math.sin(me.yaw);me.s=s+AXLE*Math.cos(me.yaw);
+}
+
 /* one step of the traffic. s = distance up the road, x = sideways (0 is the middle) */
 function stepSim(sim,dt){
  const me=sim.me,[mw,mh]=SIZE.me;sim.t+=dt;
  let vt=me.vt;me.blocked=false;
  if(me.stopS!=null)vt=Math.min(vt,Math.sqrt(2*110*Math.max(0,me.stopS-me.s)));
  for(const c of sim.cars){const [w,h]=half(c.kind),gap=c.s-me.s-mh-h;
-  if(gap>-mh&&Math.abs(c.x-me.x)<mw+w){const a=Math.sqrt(2*150*Math.max(0,gap-14));if(a<vt){vt=a;if(!c.parked)me.blocked=true}}}
- const move=near(me.x,me.xt,Math.max(26,me.v*.62)*dt);
- let side=0;
- if(move!==me.x)for(const c of sim.cars){const [w,h]=half(c.kind);
-  if(!c.parked&&Math.abs(c.s-me.s)<mh+h+16&&Math.abs(c.x-move)<mw+w+3&&Math.abs(c.x-move)<Math.abs(c.x-me.x)){side=1;vt=0;me.blocked=true;hoot(sim,c)}}
- me.v=near(me.v,vt,(vt<me.v?230:85)*dt);
- const lat=side||me.v<1&&vt<1?0:(move-me.x)/dt;
- me.x+=lat*dt;me.yaw=near(me.yaw,Math.atan2(lat,Math.max(me.v,70)),2.4*dt);me.s+=me.v*dt;
- me.ind=Math.abs(me.xt-me.x)>5?Math.sign(me.xt-me.x):0;
+  if(gap>-mh&&Math.abs(c.x-me.x)<mw+w){const a=Math.sqrt(2*150*Math.max(0,gap-(c.parked?4:14)));if(a<vt){vt=a;if(!c.parked)me.blocked=true}}}
+ steer(sim,vt,dt);
  for(const c of sim.cars){if(c.parked)continue;
   const [w,h]=half(c.kind);let t=c.vt;c.forMe=false;
   const g=c.s-me.s-mh-h;
@@ -423,13 +434,14 @@ function spawn(sim,o,v){sim.cars.push({id:o.id||"c"+(sim.n=(sim.n||0)+1),kind:o.
 /* phases: drive -> ask or timing -> show -> good or explain -> drive ... -> end */
 function newDrive(scn){
  return{id:scn.id,phase:"drive",point:null,step:-1,sub:null,subStep:-1,base:null,ts:1,clock:0,sent:0,snap:null,pick:null,miss:0,asked:0,
-  sim:{t:0,ev:[],me:{s:0,x:0,xt:0,v:0,vt:0,yaw:0,ind:0,stopS:null,blocked:false},cars:(scn.parked||[]).map(p=>({...p,parked:true,v:0,vt:0}))}};
+  sim:{t:0,ev:[],me:{s:0,x:0,xt:0,aim:0,from:0,v:0,vt:0,yaw:0,steer:0,wait:0,pre:0,ind:0,stopS:null,blocked:false},cars:(scn.parked||[]).map(p=>({...p,parked:true,v:0,vt:0}))}};
 }
 const pointOf=(scn,d)=>scn.points.find(p=>p.id===d.point);
 function tick(scn,d,dt){
  const hold=d.phase==="ask"||d.phase==="good"||d.phase==="explain"||d.phase==="end";
  d.ts+=((hold?0:1)-d.ts)*Math.min(1,dt*7);if(hold&&d.ts<.02)d.ts=0;if(!hold&&d.ts>.98)d.ts=1;
  const h=dt*d.ts;if(h>0)stepSim(d.sim,h);
+ d.sim.me.pre=d.phase==="timing"?1:0;                     /* she already indicates while she waits behind something */
  if(d.phase==="timing"){d.clock+=h;sendTraffic(pointOf(scn,d),d)}
  if(d.phase==="drive"||d.phase==="show")runSteps(scn,d);
 }
@@ -449,7 +461,7 @@ function runSteps(scn,d){
   if(n>=list.length){if(inSub){const o=pickOf(scn,d);d.phase=o.ok?"good":"explain"}return}
   const c=list[n];d.base={s:me.s,t:d.sim.t,still:0};
   if(c.do==="spawn")spawn(d.sim,c);
-  if(c.do==="drive"){me.xt=LANE[c.lane];me.vt=c.v;me.stopS=null}
+  if(c.do==="drive"){me.xt=LANE[c.lane];me.vt=c.v;me.sig=c.signal;me.stopS=null}
   if(c.do==="to"||c.do==="go")me.vt=Math.max(me.vt,c.v||120);
   if(c.do==="stopAt")me.stopS=c.s;
   if(c.do==="finish"){d.phase="end";return}
@@ -581,7 +593,7 @@ const GARDEN={
  wash:L=>`<path d="M-26 0V-27M26 0V-27" stroke="#8b8f9c" stroke-width="3" stroke-linecap="round"/><path d="M-26 -26Q0 -22 26 -26" stroke="#c9ccd4" stroke-width="1.500" fill="none"/>`+R(-20,-24,10,14,1.5,"#fff")+R(-7,-23,8,11,1.5,"#ef8f8a")+R(4,-23,7,16,1.5,"#6fb0dd")+R(14,-24,8,10,1.5,"#ffd15c"),
  dog:()=>`<ellipse cx="1" cy="1" rx="11" ry="3" fill="${SH}" opacity=".18"/><path d="M-6 0V-5M6 0V-5M10 -9q5 -2 4 -7" stroke="#9c6a3f" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-8" rx="10.500" ry="5.500" fill="#b98250"/>${O(-10,-13,5,"#b98250")}<path d="M-8 -17l3 6" stroke="#7d5230" stroke-width="3.500" stroke-linecap="round"/>${O(-14.5,-12.5,1.6,"#2f2f3a")}${O(-11,-14.5,1,"#2f2f3a")}`};
 const bakkie=()=>{const G="#e8a917",Y="#ffd15c",S="#c4850c",W="#2d4660";let o="";
- [[-19,-25],[13,-25],[-19,13],[13,13]].forEach(([x,y])=>o+=R(x,y,6,13,3,"#2f2f3a"));
+ [[-19,13],[13,13]].forEach(([x,y])=>o+=R(x,y,6,13,3,"#2f2f3a"));      /* the front wheels are drawn on the road, because they turn */
  o+=R(-22,-14,6,5,2.2,S)+R(16,-14,6,5,2.2,S)+R(-17,-34,34,68,8.5,S)+R(-17,-34,34,66,8.5,G)+R(-12.5,-31,25,15,6,Y)+`<path d="M-5 -29v11M5 -29v11" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/><path d="M-13.5 -14.5Q0 -18.5 13.5 -14.5L11.5 -6H-11.5Z" fill="${W}"/><path d="M-9 -14.3L-5.5 -7.5" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>`;
  o+=R(-12,-6.5,24,13,4,Y)+R(-9,-4.5,18,3,1.5,"#fff",'fill-opacity=".55"')+R(-10.5,7,21,3.4,1.6,W)+R(-13,11.5,26,18,2.5,"#6a5330");
  for(let x=-9;x<=9;x+=4.5)o+=`<path d="M${x} 13.5v13.5" stroke="#7f6740" stroke-width="1.4" stroke-linecap="round"/>`;
@@ -701,7 +713,9 @@ function drawRoad(g,v,sim,world,light,time,dpr,dark){
  if(world.deadEnd&&bot<-40){g.fillStyle=L.brick;for(const d of[-1,1])g.fillRect(d<0?-Math.min(hw,190):30,60,Math.min(hw,190)-30,8);g.fillStyle=L.pave;g.fillRect(-26,52,52,Math.max(0,-bot-52));g.fillStyle="#fff";g.fillRect(-32,54,7,20);g.fillRect(25,54,7,20);home=[["bush",48,-92],["bird",74,-116],["jacBig",-86,-124],["green",112,-150],["jac",170,-204],["h0",-120,-226]]}
  const blink=time%.8<.42,all=[...sim.cars.map(c=>({c,k:c.kind,x:c.x,s:c.s,a:c.parked?0:Math.PI})),{k:"me",x:me.x,s:me.s,a:me.yaw}];
  for(const o of all)if(o.s<top+60&&o.s>bot-60){
-  spr("s_"+o.k,o.x,o.s);spr("v_"+o.k,o.x,o.s,o.a);
+  spr("s_"+o.k,o.x,o.s,o.c?0:o.a);
+  if(!o.c)for(const w of[-1,1]){g.save();g.translate(o.x,-o.s);g.rotate(o.a);g.translate(w*16.5,-18.5);g.rotate(me.steer||0);g.fillStyle="#2f2f3a";g.beginPath();g.roundRect(-3.2,-7,6.4,14,3);g.fill();g.restore()}
+  spr("v_"+o.k,o.x,o.s,o.a);
   const lamp=(sx,sy)=>{const [w,h]=SIZE[o.k]||SIZE.car;g.save();g.translate(o.x,-o.s);g.rotate(o.a);g.fillStyle="#ff9d1c";g.beginPath();g.arc(sx*(w-1),sy*(h-4),4.2,0,7);g.fill();g.restore()};
   if(blink&&o.c&&o.c.hazard)for(const a of[-1,1])for(const b of[-1,1])lamp(a,b);
   if(blink&&!o.c&&me.ind){lamp(me.ind,-1);lamp(me.ind,1)}
@@ -802,7 +816,7 @@ const tr=o=>o[cfg.lang],T=k=>tr(UI[k]);
 const still=matchMedia("(prefers-reduced-motion:reduce)"),wideMq=matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px)");
 /* S = what is on the screen now */
 const S={screen:"home",scn:null,drive:null,paused:false,ask:false,msg:"",say:{},from:"home",tip:0,taps:0};
-const demo={t:0,ev:[],me:{s:640,x:-24,xt:-24,v:0,vt:62,yaw:0,ind:0,stopS:null},cars:[]};
+const demo={t:0,ev:[],me:{s:640,x:-24,xt:-24,aim:-24,from:-24,v:0,vt:62,yaw:0,steer:0,ind:0,stopS:null},cars:[]};
 const said={};
 const line=(kind,id)=>{if(S.say.id!==id){const l=HADI[kind];let n=Math.random()*l.length|0;if(l.length>1&&n===said[kind])n=(n+1)%l.length;said[kind]=n;S.say={id,l:l[n]}}return S.say.l};
 const btn=(a,text,cls="mid",x="")=>`<button type="button" class="${cls}" data-a="${a}" ${x}>${text}</button>`;
@@ -863,10 +877,16 @@ const TALK={ok:"speechSynthesis"in window,on:false,dead:false,
   const d=S.drive,o=d&&d.pick&&pickOf(S.scn,d);if(!o)return"";const r=RULES.find(x=>x.id===o.rule);
   return[o.result,r.title,r.rule,r.local].filter(Boolean).map(x=>x[l]).concat(cfg.explain==="compare"&&r.czech?[UI.czech[l]+": "+r.czech[l]]:[]).join(". ").replace(/([.!?])\. /g,"$1 ")},
  start(){if(!this.ok)return;const l=cfg.lang==="cz"&&!this.noCzech()?"cz":"en",text=this.text(l);if(!text)return;speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.lang=l==="cz"?"cs-CZ":"en-ZA";u.rate=.95;const v=speechSynthesis.getVoices();u.voice=(l==="cz"?v.find(x=>/^cs/i.test(x.lang)):v.find(x=>/^en.ZA/i.test(x.lang))||v.find(x=>/^en.GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang)))||null;
-  const id=this.id=(this.id||0)+1;let began=false;u.onstart=()=>{began=true;this.dead=false};
-  u.onend=u.onerror=()=>{if(id!==this.id)return;this.set(false);if(!began&&!this.dead){this.dead=true;render()}};   /* ended without a sound: say so on the screen */
-  this.set(true);speechSynthesis.speak(u)},
+  /* the voice: American English or Czech. Another English voice only steps in when there is no American one */
+  const v=speechSynthesis.getVoices().filter(x=>!this.local||x.localService),is=re=>v.filter(x=>re.test(x.lang.replace("_","-"))).sort((a,b)=>b.localService-a.localService)[0];
+  const voice=(l==="cz"?is(/^cs/i):is(/^en-US/i)||is(/^en/i))||null;
+  const id=this.id=(this.id||0)+1,parts=text.match(/[^.!?]+[.!?]*/g).map(x=>x.trim()).filter(Boolean);let began=false;
+  const over=e=>{if(id!==this.id)return;
+   if(e&&e.type==="error"&&voice&&!voice.localService&&!this.local){this.local=true;this.start();return}   /* an online voice needs internet: go on with one from the device */
+   this.set(false);if(!began&&!this.dead){this.dead=true;render()}};                                       /* ended without a sound: say so on the screen */
+  this.set(true);
+  /* sentence by sentence, because some voices stop by themselves after 15 seconds */
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.voice=voice;u.lang=voice?voice.lang:l==="cz"?"cs-CZ":"en-US";u.rate=.95;u.onstart=()=>{began=true;this.dead=false};u.onerror=over;if(i===parts.length-1)u.onend=over;speechSynthesis.speak(u)})},
  set(on){this.on=on;SND.talk(on);const b=$("readb");if(b)b.textContent=T(on?"stopRead":"read")},
  /* explanations read themselves, just after the chime */
  auto(){clearTimeout(this.wait);if(cfg.autoRead&&cfg.sound)this.wait=setTimeout(()=>this.start(),650)},
@@ -926,7 +946,7 @@ const cam={z:0,y:0,x:0};let last=0,phase="",tickAt=0,W=0,H=0,dpr=1;
 function resize(){dpr=Math.min(3,window.devicePixelRatio||1);const side=wideMq.matches?$("skyside").offsetWidth||0:0;W=innerWidth-side;H=innerHeight;road.width=Math.round(W*dpr);road.height=Math.round(H*dpr);road.style.width=W+"px";road.style.height=H+"px";cam.z=0;render()}
 function aim(dt){
  const wide=wideMq.matches,vis=H-sheetH,d=S.screen==="drive"&&S.drive,p=d&&d.point&&pointOf(S.scn,d),timing=p&&p.kind==="timing"&&d.phase!=="good";
- const base=wide?Math.min(1.7,H/620):Math.min(W/400,1.5),need=!d?210:timing?p.clear+110:d.phase==="drive"?430:d.phase==="explain"||d.phase==="good"?215:330,z=Math.min(base,vis/need),y=vis-Math.min(vis*.3,(d?84:80)*z);
+ const base=wide?Math.min(1.7,H/620):Math.min(W/400,1.5),need=!d?210:timing?p.clear+110:d.phase==="drive"?430:d.phase==="ask"&&p.view?p.view:d.phase==="explain"||d.phase==="good"?215:330,z=Math.min(base,vis/need),y=vis-Math.min(vis*.3,(d?84:80)*z);
  const k=cam.z&&!still.matches?Math.min(1,dt*4):1;cam.z=cam.z?cam.z+(z-cam.z)*k:z;cam.y=cam.y&&k<1?cam.y+(y-cam.y)*k:y;
  return{x:W/2,y:cam.y,z:cam.z,w:W,h:H};
 }

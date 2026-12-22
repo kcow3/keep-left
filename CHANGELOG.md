@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-22)
+- Realistic turning: the front wheels steer, the back follows, and the car no longer slides or spins on the spot. Its shadow turns too.
+- The indicator comes on before the car starts to move over.
+- The car stops further behind the parked van, so it has room to steer out. The traffic there has new timing to match.
+- Every move is finished before the explanation appears.
+- English is read in an American voice when the device has one, and longer texts are no longer cut off.
+
 ## 0.3.1 (2026-12-22)
 - Fixed: right choices and tip cards are now read out by themselves too, not only wrong choices.
 - A short note appears when the browser can't read aloud.
