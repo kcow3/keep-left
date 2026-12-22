@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-22)
+- Three new drives with real corners and junctions: Out of the driveway, One stop sign, and The two-way stop.
+- The picture turns with the car, a moment later. So left is always on the left.
+- Calmer flow: after a right choice the car simply drives on, with a slim note and a "Why?" button. Only a wrong choice stops the game.
+- The voice says one short sentence the first time a rule comes up, and never repeats itself in a drive. The read-aloud button still reads everything.
+- Hadi gives a hint when tapped at a question.
+- Choices about which line to take are drawn on the road, with the numbers of the answers.
+- Dots at the top show how far the drive is, and the end screen lists the rules of the drive.
+- Tip cards appear once by themselves. New tip card: Look right first.
+
 ## 0.4.1 (2026-12-22)
 - The rules about passing something in your lane now mention mirrors and indicating.
 - All 4 rules and the tip card have been reviewed.
