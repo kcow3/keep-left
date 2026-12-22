@@ -43,8 +43,11 @@ for(const s of C.DRIVES){
 }
 {const f=L.fresh();ok(L.loadSave(null).v===1&&L.loadSave("{broken").v===1,"broken save is ignored");
  const old=JSON.parse(readFileSync(join(here,"save-v0.1.0.json"),"utf8")),now=L.loadSave(JSON.stringify(old));
- ok(now.drives.practice.st==="miss"&&now.settings.lang==="cz"&&now.settings.explain==="sa"&&now.settings.fx===40&&now.settings.theme==="light","save from 0.1.0 still loads",now);
+ ok(now.drives.practice.st==="miss"&&now.settings.lang==="cz"&&now.settings.explain==="sa"&&now.settings.fx===40,"save from 0.1.0 still loads",now);
  ok(L.loadSave('{"v":1,"settings":{"lang":"xx","fx":900}}').settings.fx===f.settings.fx,"odd settings are repaired");
+ ok(f.settings.theme==="dark"&&f.settings.autoRead===true,"dark theme and reading aloud are on at first");
+ ok(now.settings.theme==="dark"&&now.settings.autoRead===true,"older saves get the new defaults");
+ const own=L.copy(now);own.settings.theme="light";own.settings.autoRead=false;const again=L.loadSave(JSON.stringify(own));ok(again.settings.theme==="light"&&again.settings.autoRead===false,"her own choice is kept after that");
  const s=L.fresh();L.record(s,"a",2);L.record(s,"a",0);L.record(s,"a",1);ok(s.drives.a.st==="clean"&&s.drives.a.n===3,"best result stays")}
 
 console.log("2. In the browser");
@@ -89,14 +92,34 @@ else{
   ok(await js(`till(d=>d.phase==="end")`)==="end",where+" finishes");await chk("end");
   ok(await js(`JSON.parse(localStorage["sads.progress.v1"]).drives.practice.st`)==="miss",where+" result is saved");
  }return{send,js}};
- const {send,js}=(await Promise.all(["light","dark"].flatMap(theme=>sizes.map(s=>play(s,theme)))))[5];
+ const {send,js}=(await Promise.all(["light","dark"].flatMap(theme=>sizes.map(s=>play(s,theme)))))[1];
  // saved data and settings come back; keyboard; review screen; blocked storage
- await send("Page.navigate",{url});await new Promise(r=>setTimeout(r,400));ok(await js(`document.documentElement.dataset.theme`)==="dark","theme is remembered");ok(await js(`SADS.S.screen==="home"&&document.documentElement.lang==="cs"&&document.querySelector(".st").innerText.includes("s chybami")`),"language and result are remembered");
+ await send("Page.navigate",{url});await new Promise(r=>setTimeout(r,400));ok(await js(`document.documentElement.dataset.theme`)==="light","theme is remembered");ok(await js(`SADS.S.screen==="home"&&document.documentElement.lang==="cs"&&document.querySelector(".st").innerText.includes("s chybami")`),"language and result are remembered");
  const key=async(k,c=k)=>{await send("Input.dispatchKeyEvent",{type:"keyDown",key:k,code:c,text:k.length===1?k:undefined});await send("Input.dispatchKeyEvent",{type:"keyUp",key:k,code:c})};
  await js(`window.till=f=>{for(let i=0;i<9000&&!f(SADS.S.drive);i++)SADS.advance(1/60);return SADS.S.drive.phase};SADS.act("open:practice");SADS.act("begin");till(d=>d.phase==="ask")`);
  await key("Escape");ok(await js(`SADS.S.paused`),"Esc pauses");await key("Escape");ok(await js(`!SADS.S.paused`),"Esc goes on");await key("1");ok(await js(`SADS.S.drive.pick`)==="left","key 1 chooses");
  await js(`till(d=>d.phase==="good")`);await key(" ","Space");ok(await js(`SADS.S.drive.phase`)==="drive","Space goes on");
  await js(`SADS.act("home");SADS.act("settings");for(let i=0;i<5;i++)SADS.act("version")`);const rev=await js(`document.getElementById("page").hidden?"":document.getElementById("page").innerText`);ok(C.RULES.every(r=>rev.includes(r.rule.en)&&rev.includes(r.rule.cz))&&rev.includes("found no problems"),"review screen shows every rule in both languages");
+ // scenery: varied, complete, and never on the road
+ const sc=await js(`(()=>{const o=[];for(let i=-4;i<60;i++)o.push(SADS.scenery(i));return o})()`),kinds=new Set(sc.flat().map(o=>o.k)),front=d=>sc.map(b=>b.find(o=>/^h\d/.test(o.k)&&Math.sign(o.x)===d&&Math.abs(o.x)<200)?.k);
+ ok(sc.flat().every(o=>o.box),"every thing in the street has a drawing",[...kinds].filter(k=>sc.flat().some(o=>o.k===k&&!o.box)));
+ ok([...kinds].filter(k=>/^h\d/.test(k)).length===14&&kinds.size>=40,"many kinds of houses, trees and gardens",kinds.size);
+ for(const d of[-1,1]){const l=front(d);ok(l.every((k,i)=>!k||!l.slice(i+1,i+6).includes(k)),"no house comes back within six properties")}
+ ok(sc.flat().every(o=>/^p\d/.test(o.k)||Math.abs(o.x)+(o.car?-27:o.box[0])>=48),"nothing stands on the road",sc.flat().filter(o=>!/^p\d/.test(o.k)&&Math.abs(o.x)+(o.car?-27:o.box[0])<48).slice(0,4));
+ // the car is silent when it stands still, and explanations are read by themselves unless the sound is off
+ await js(`SpeechSynthesis.prototype.speak=function(u){(window.spoken=window.spoken||[]).push(u.text)};SADS.act("language:en");SADS.act("home");SADS.act("open:practice");SADS.act("begin");window.purrs=[];for(let i=0;i<9000&&SADS.S.drive.phase!=="ask";i++){SADS.advance(1/60);purrs.push([SADS.S.drive.sim.me.v,SADS.purr()])}`);
+ ok(await js(`SADS.purr()===0`),"no engine sound while she chooses");
+ await js(`SADS.act("pick:left");for(let i=0;i<25000&&SADS.S.drive.phase!=="timing";i++){SADS.advance(1/60);purrs.push([SADS.S.drive.sim.me.v,SADS.purr()]);const p=SADS.S.drive.phase;if(p==="good")SADS.act("next");if(p==="ask")SADS.act("pick:left")}for(let i=0;i<400;i++){SADS.advance(1/60);purrs.push([SADS.S.drive.sim.me.v,SADS.purr()])}`);
+ ok(await js(`purrs.every(([v,p])=>v>3||p===0)&&purrs.some(([v,p])=>v>30&&p>.5)&&SADS.S.drive.sim.me.v<1&&SADS.purr()===0`),"engine sound only while the car moves");
+ const upTo=(pick,ph)=>`(async()=>{SADS.act("restart");const till=p=>{for(let i=0;i<9000&&SADS.S.drive.phase!==p;i++)SADS.advance(1/60)};till("ask");window.spoken=[];SADS.act("pick:${pick}");till("${ph}");await new Promise(r=>setTimeout(r,900));return spoken})()`,rule=C.RULES.find(r=>r.id==="keep-left").rule.en;
+ await js(`SADS.save.settings.autoRead=true;SADS.save.settings.sound=true`);
+ for(const [pick,ph] of[["right","explain"],["left","good"]]){const heard=await js(upTo(pick,ph));ok(heard.length===1&&heard[0].includes(rule),`explanation is read by itself (${ph})`,heard)}
+ const tip=`(async()=>{window.spoken=[];SADS.act("home");SADS.act("open:practice");await new Promise(r=>setTimeout(r,900));const a=spoken.length;SADS.act("begin");return a})()`;
+ ok(await js(tip)===1,"tip card is read by itself");
+ await js(`SADS.act("sound")`);ok((await js(upTo("right","explain"))).length===0&&(await js(upTo("left","good"))).length===0&&await js(tip)===0,"nothing is read by itself with the sound off");await js(`SADS.act("sound")`);
+ await js(`SADS.act("settings");SADS.act("autoRead");SADS.act("closeSettings")`);ok((await js(upTo("right","explain"))).length===0&&await js(tip)===0,"nothing is read by itself when that is switched off");
+ ok(await js(`(async()=>{window.spoken=[];SADS.act("home");SADS.act("settings");SADS.act("autoRead");SADS.act("home");SADS.act("open:practice");SADS.act("begin");await new Promise(r=>setTimeout(r,900));return spoken.length})()`)===0,"going on quickly cancels the reading");
+ ok(await js(`(async()=>{const s=SpeechSynthesis.prototype.speak;SpeechSynthesis.prototype.speak=u=>setTimeout(()=>u.onend(),5);SADS.act("home");SADS.act("open:practice");await new Promise(r=>setTimeout(r,900));SpeechSynthesis.prototype.speak=s;return document.getElementById("sheet").innerText})()`).then(x=>x.includes(C.UI.noSpeech.en)),"a note appears when the browser can't speak");
  await send("Page.addScriptToEvaluateOnNewDocument",{source:`Object.defineProperty(window,"localStorage",{get(){throw new Error("blocked")}})`});await send("Page.navigate",{url});await new Promise(r=>setTimeout(r,400));ok(await js(`SADS.act("settings"),SADS.act("sound"),SADS.act("closeSettings"),document.getElementById("sheet").innerText.length>50`),"works when saving is blocked");
  ok(!errors.length,"no errors in the browser",[...new Set(errors)].slice(0,5));ok(!outside.length,"nothing is loaded from other sites",outside);
  ws.close();ch.kill();srv.close();await new Promise(r=>ch.once("exit",r));try{rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200})}catch(e){}

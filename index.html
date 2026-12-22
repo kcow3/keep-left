@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>Keep Left: Learn to drive in South Africa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="A small, friendly game about driving on the left in South Africa, in English and Czech.">
-<meta name="theme-color" content="#bfe4f5">
+<meta name="theme-color" content="#2a2640">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d7280'/%3E%3Cpath d='M16 3v26' stroke='%23fff' stroke-width='2.500' stroke-dasharray='6 4'/%3E%3Crect x='4' y='8' width='9' height='17' rx='3' fill='%23ffc42e'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light;--ink:#2b2f45;--jac:#7a52bd;--jacd:#5c3a99;--lil:#efe4ff;--sky:#bfe4f5;--line:#d8dcea;--card:#fff;--soft:#565b73;--grey:#f3f4f9;--seg:#eceef6;--off:#b9bdcc;--dot:#dfe2ee;--blue:#e7f4fb;--green:#e9f6df;--sand:#fff1dc;--drop:rgba(43,47,69,.18);--focus:#7a52bd;--sh:0px;--sw:0px;--px:18px;--pb:calc(18px + env(safe-area-inset-bottom))}
@@ -93,7 +93,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 <script id="content">
 /* ===== CONTENT: everything she reads. Change texts here, not in the game code. =====
    Every text has English (en) and Czech (cz). A rule is "draft" until it has been reviewed. */
-const VERSION={no:"0.2.0",date:"2026-12-22",stage:0};
+const VERSION={no:"0.3.1",date:"2026-12-22",stage:0};
 
 const UI={
  name:{en:"Keep Left",cz:"Keep Left"},
@@ -142,6 +142,7 @@ const UI={
  exCZ:{en:"Compare with Czechia",cz:"Porovnat s Českem"},
  autoRead:{en:"Read explanations aloud by themselves",cz:"Číst vysvětlení nahlas automaticky"},
  noVoice:{en:"This device has no Czech voice, so the English text is read.",cz:"Toto zařízení nemá český hlas, proto se čte anglický text."},
+ noSpeech:{en:"This browser can't read aloud here. Try opening the game in Chrome.",cz:"Tady prohlížeč neumí číst nahlas. Zkus hru otevřít v Chromu."},
  sound:{en:"Sound",cz:"Zvuk"},
  dark:{en:"Dark theme",cz:"Tmavý vzhled"},
  volFx:{en:"Sound effects",cz:"Zvukové efekty"},
@@ -480,13 +481,15 @@ function retry(scn,d){if(d.phase!=="explain")return false;d.sim=copy(d.snap);d.s
 
 /* saved data: always goes through here, so old saves keep working */
 const SAVE_KEY="sads.progress.v1";
-const fresh=()=>({v:1,drives:{},quiz:{},tips:{},settings:{lang:null,explain:"compare",autoRead:false,sound:true,fx:70,bg:35,hadi:true,theme:"light",car:"golden-single"}});
+const fresh=()=>({v:1,drives:{},quiz:{},tips:{},settings:{lang:null,explain:"compare",autoRead:true,sound:true,fx:70,bg:35,hadi:true,theme:"dark",defaults:2,car:"golden-single"}});
 function loadSave(text){
  const f=fresh();let o;try{o=JSON.parse(text)}catch(e){}
  if(!o||typeof o!=="object")return f;
  /* when the format changes: convert older versions here, one step at a time */
  const s={...f.settings,...(o.settings||{})},num=(n,d)=>typeof n==="number"&&n>=0&&n<=100?n:d;
- if(s.lang!=="en"&&s.lang!=="cz")s.lang=null;if(s.explain!=="sa")s.explain="compare";if(s.theme!=="dark")s.theme="light";s.fx=num(s.fx,70);s.bg=num(s.bg,35);
+ if(s.lang!=="en"&&s.lang!=="cz")s.lang=null;if(s.explain!=="sa")s.explain="compare";if(s.theme!=="light")s.theme="dark";
+ if(o&&o.settings&&!(o.settings.defaults>=2)){s.theme="dark";s.autoRead=true;s.defaults=2}   /* saves from before 0.3.0 get the new defaults once */
+s.fx=num(s.fx,70);s.bg=num(s.bg,35);
  return{...f,...o,v:1,drives:o.drives||{},quiz:o.quiz||{},tips:o.tips||{},settings:s};
 }
 /* the best result stays */
@@ -523,22 +526,60 @@ let save;
 const LIGHT={
  day:{grass:"#a9d977",tuft:"#95cb63",pave:"#efe6d6",road:"#6d7280",line:"#ffffff",wall:"#e3d3b8",brick:"#d9785a",sh:[5,7],car:[4,6],n:1,a:.18},
  gold:{grass:"#c3cf6a",tuft:"#b2bf57",pave:"#f3dcb4",road:"#74707f",line:"#fff8e6",wall:"#ecd0a0",brick:"#d98058",sh:[26,13],car:[16,9],n:9,a:.2}};
-const JAC=["#9b72d6","#b48dea","#cdb0f5"],GREEN=["#5fae57","#7cc56d","#9bd889"],ROOF=["#c9503f","#4d9a93","#8b93a5","#d98a3d"];
+const JAC=["#9b72d6","#b48dea","#cdb0f5"],GREEN=["#5fae57","#7cc56d","#9bd889"];
 const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 const R=(x,y,w,h,r,f,e="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`;
 const O=(x,y,r,f,e="")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
 const shade=(L,d,off=L.sh)=>{let o="";for(let i=1;i<=L.n;i++)o+=`<g transform="translate(${off[0]*i/L.n} ${off[1]*i/L.n})">${d}</g>`;return`<g opacity="${L.a}">${o}</g>`};
 const SH="#2a1b3a";
-const house=(L,w,h,roof,wall)=>{const x=-w/2,y=-h,wy=y+h*.62,wh=h*.38;
- let o=shade(L,R(x,y+h*.2,w,h*.8,3,SH))+R(x+4,wy,w-8,wh,2,wall);
- if(wall===L.brick)for(let r=0;r<4;r++)for(let c=0;c<w/14;c++){const b=x+7+c*13+(r%2)*6;if(b<x+w-13)o+=`<path d="M${b} ${wy+7+r*7}h6" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>`}
- o+=R(x+w*.43,wy+wh*.3,w*.16,wh*.7,2,"#6b4a3a")+R(x+w*.15,wy+wh*.32,w*.17,wh*.36,2,"#d8f1fb")+R(x+w*.7,wy+wh*.32,w*.17,wh*.36,2,"#d8f1fb")+`<path d="M${x-3} ${wy+3}L${x+w*.14} ${y}H${x+w*.86}L${x+w+3} ${wy+3}Z" fill="${roof}"/>`;
- for(let i=1;i<8;i++){const t=i/8;o+=`<path d="M${x+w*.14+w*.72*t} ${y+3}L${x-3+(w+6)*t} ${wy}" stroke="#fff" stroke-opacity=".2" stroke-width="1.6"/>`}
+const lite=(d,a)=>`<g opacity="${a}">${d}</g>`;
+/* one house: width, height, roof kind, roof colour, wall colour, door colour, place of the door (0-2), extras:
+   g/G garage right/left, a/A gable left/right, s stoep, c chimney, p solar panels, d satellite dish, t water tank */
+const house=(L,[w,h,kind,roof,wall,door,slot,ex])=>{const x=-w/2,y=-h,wy=y+h*.62,wh=h*.38,has=k=>ex.includes(k),W=wall==="brick"?L.brick:wall,flat=kind==="flat";
+ let o=shade(L,R(x,y+h*.2,w,h*.8,3,SH)+(has("t")?R(x+w,-28,19,28,5,SH):""))+R(x+4,wy,w-8,wh,2,W);
+ if(wall==="brick")for(let r=0;r<4;r++)for(let c=0;c<w/14;c++){const b=x+7+c*13+(r%2)*6;if(b<x+w-13)o+=`<path d="M${b} ${wy+7+r*7}h6" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>`}
+ const win=(a,k)=>R(x+w*a,wy+wh*.3,w*k,wh*.4,2,"#fff")+R(x+w*a+1.3,wy+wh*.3+1.3,w*k-2.6,wh*.4-2.6,1.2,"#cdeaf7")+`<path d="M${x+w*(a+k/2)} ${wy+wh*.3}v${wh*.4}" stroke="#fff" stroke-width="1.3"/>`,
+  dr=a=>R(x+w*a,wy+wh*.3,w*.15,wh*.7,2,door)+O(x+w*a+w*.12,wy+wh*.68,1.1,"#ffe9a8");
+ if(has("g")||has("G")){const a=has("g")?.57:.07;o+=R(x+w*a,wy+wh*.28,w*.36,wh*.72,2,"#eee8dc");for(let i=1;i<4;i++)o+=`<path d="M${x+w*a+2} ${wy+wh*(.28+i*.18)}h${w*.36-4}" stroke="#2a1b3a" stroke-opacity=".18" stroke-width="1.4"/>`;o+=has("g")?win(.11,.17)+dr(.35):dr(.48)+win(.71,.17)}
+ else for(let i=0;i<3;i++)o+=i===slot?dr(.13+.29*i):win(.12+.29*i,flat?.22:.17);
+ if(flat){o+=R(x-2,y+h*.16,w+4,h*.5,3,roof)+lite(R(x+4,y+h*.16+5,w-8,h*.5-13,2,SH),.13)}
+ else if(kind==="thatch"){o+=`<path d="M${x-5} ${wy+5}Q${x+w*.04} ${y+4} ${x+w*.26} ${y}H${x+w*.74}Q${x+w*.96} ${y+4} ${x+w+5} ${wy+5}Q0 ${wy+11} ${x-5} ${wy+5}Z" fill="${roof}"/>`;for(let i=1;i<14;i++){const q=i/14;o+=`<path d="M${x+w*(.2+.6*q)} ${y+5+(i%3)*4}L${x+w*(.02+.96*q)} ${wy+1}" stroke="${i%2?"#fff":SH}" stroke-opacity=".17" stroke-width="1.6"/>`}o+=R(x+w*.24,y-3,w*.52,7,3.5,"#8d6f45")}
+ else{o+=`<path d="M${x-3} ${wy+3}L${x+w*.14} ${y}H${x+w*.86}L${x+w+3} ${wy+3}Z" fill="${roof}"/>`;
+  if(kind==="tin")for(let i=1;i<8;i++){const q=i/8;o+=`<path d="M${x+w*.14+w*.72*q} ${y+3}L${x-3+(w+6)*q} ${wy}" stroke="#fff" stroke-opacity=".2" stroke-width="1.6"/>`}
+  else for(let i=1;i<6;i++){const q=i/6,m=w*.14*(1-q)-2;o+=`<path d="M${x+m+3} ${y+(h*.62+3)*q}H${x+w-m-3}" stroke="${SH}" stroke-opacity=".2" stroke-width="2" stroke-dasharray="6 2.500" stroke-dashoffset="${i%2*4}"/>`}
+  o+=`<path d="M${x+w*.14} ${y+1.2}H${x+w*.86}" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>`}
+ if(has("a")||has("A")){const c=x+w*(has("a")?.25:.75),b=w*.21;o+=`<path d="M${c-b} ${wy+4}L${c} ${y+h*.24}L${c+b} ${wy+4}Z" fill="${W}"/><path d="M${c-b-3} ${wy+5}L${c} ${y+h*.21}L${c+b+3} ${wy+5}" fill="none" stroke="${roof}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M${c-b-3} ${wy+5}L${c} ${y+h*.21}L${c+b+3} ${wy+5}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-linejoin="round"/>`+O(c,y+h*.47,4.2,"#fff")+O(c,y+h*.47,2.8,"#cdeaf7")}
+ if(has("s")){o+=R(x-1,wy-1,w+2,h*.11,2,roof)+lite(R(x-1,wy-1,w+2,h*.11,2,"#fff"),.3);for(const q of[.04,.33,.63,.93])o+=R(x+w*q,wy+h*.09,3,wh-h*.09,1,"#fff")}
+ if(has("c"))o+=R(x+w*.68,y-10,10,19,1.5,L.brick)+R(x+w*.68-1.5,y-12,13,4,1.5,"#8a4a38");
+ if(has("p"))for(let i=0;i<3;i++){const a=x+w*.24+i*16,b=y+h*(flat?.24:.15);o+=R(a,b,14.5,18,1.5,"#2c456f")+`<path d="M${a+7.2} ${b+1}v16M${a+1} ${b+9}h12.500" stroke="#8fb4e0" stroke-width="1"/>`}
+ if(has("d"))o+=`<path d="M${x+w*.2} ${y+h*.2}v-9" stroke="#8b8f9c" stroke-width="2"/>`+O(x+w*.2-2,y+h*.2-11,5.5,"#e8eaf0")+O(x+w*.2-3,y+h*.2-12,2.4,"#b9bdcc");
+ if(has("t"))o+=R(x+w,-30,18,30,4,"#5c8a68")+`<ellipse cx="${x+w+9}" cy="-29" rx="9" ry="4" fill="#79a985"/><path d="M${x+w+1} -20h16M${x+w+1} -11h16" stroke="#fff" stroke-opacity=".25" stroke-width="1.6"/>`;
  return o};
+const CREAM="#fff1dc",HOUSES=[
+ [92,92,"tin","#c9503f","brick","#6b4a3a",1,"c"],[90,86,"tin","#4d9a93",CREAM,"#c9503f",1,"s"],[108,88,"tile","#8b93a5","brick","#4b6a8a",1,"g"],[92,90,"tile","#d98a3d",CREAM,"#5a7f5c",0,""],
+ [92,88,"thatch","#c4a064","#fdfaf2","#7a5641",1,""],[104,74,"flat","#eceef2","#dfe3ea","#c98b3b",2,"p"],[96,92,"tile","#a4483c","#f3c9a5","#6b4a3a",2,"a"],[88,84,"tin","#6f9a62","#fdfaf2","#3f6f8f",1,"st"],
+ [112,90,"tile","#5f6577","#cfdcc0","#7a5641",1,"Gp"],[84,82,"tin","#8b93a5","#e0a283","#f5efe2",0,"c"],[96,92,"tile","#c76a45","brick","#f0e6d2",0,"Ad"],[108,76,"flat","#d9cfc0","brick","#3b4a5c",0,"g"],
+ [74,74,"tin","#b9c1cd","#cfe3ee","#d98a3d",1,"t"],[116,88,"tile","#d98a3d","brick","#4d7f78",1,"p"]];
 const tree=(L,r,c)=>{const b=[[0,-r*.75,.62],[-r*.6,-r*.45,.55],[r*.6,-r*.45,.55],[-r*.35,-r*1.1,.5],[r*.35,-r*1.1,.5]];
  let o=shade(L,`<ellipse cx="0" cy="${-r*.2}" rx="${r*.95}" ry="${r*.6}" fill="${SH}"/>`)+R(-4,-r*.4,8,r*.55,3,"#7a5641");
  b.forEach(([a,d,k])=>o+=O(a,d,r*k,c[0]));b.forEach(([a,d,k])=>o+=O(a-r*.1,d-r*.13,r*k*.58,c[1]));
  return o+O(-r*.35,-r*1.15,r*.2,c[2])+O(r*.18,-r*.95,r*.24,c[2])+O(-r*.62,-r*.6,r*.16,c[2])};
+const PALE=["#b08adf","#c6a5ef","#dcc6fa"],DEEP=["#458a52","#5fa466","#84bf83"],LIME=["#86b548","#a3cd62","#c3e287"];
+const orange=L=>tree(L,21,GREEN)+[[-9,-13],[4,-20],[11,-10],[-3,-8],[-12,-23],[7,-29]].map(([x,y])=>O(x,y,2.6,"#f59a2e")).join("");
+const cypress=L=>shade(L,`<ellipse cx="0" cy="-8" rx="12" ry="9" fill="${SH}"/>`)+R(-3,-10,6,12,2,"#7a5641")+`<path d="M0 -80C15 -58 17 -22 11 -7Q0 -1 -11 -7C-17 -22 -15 -58 0 -80Z" fill="${DEEP[0]}"/><path d="M-2 -70C5 -50 5 -26 0 -12C-10 -14 -12 -44 -2 -70Z" fill="${DEEP[1]}"/>`;
+const palm=L=>{let o=shade(L,`<ellipse cx="0" cy="-8" rx="24" ry="14" fill="${SH}"/>`)+`<path d="M-3 0Q-5 -28 0 -50" stroke="#9a7550" stroke-width="7" fill="none" stroke-linecap="round"/>`;for(let i=1;i<7;i++)o+=`<path d="M-7 ${-i*7}h7" stroke="${SH}" stroke-opacity=".2" stroke-width="1.500"/>`;
+ [[-30,-36],[30,-36],[-33,-54],[33,-54],[-21,-73],[21,-73],[0,-79],[-14,-31],[14,-31]].forEach(([x,y],i)=>o+=`<path d="M0 -52Q${x*.5} ${y-15} ${x} ${y}" stroke="${GREEN[i%2]}" stroke-width="7" fill="none" stroke-linecap="round"/>`);return o+O(0,-52,5,DEEP[0])};
+const thorn=L=>shade(L,`<ellipse cx="0" cy="-14" rx="34" ry="12" fill="${SH}"/>`)+`<path d="M0 0V-20M0 -18L-16 -38M0 -18L15 -38M0 -20V-40" stroke="#7a5641" stroke-width="5" fill="none" stroke-linecap="round"/>`+[[-19,-42,19,9],[18,-42,19,9],[0,-50,24,10]].map(([x,y,a,b])=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#6f9f4c"/><ellipse cx="${x-2}" cy="${y-3}" rx="${a*.7}" ry="${b*.55}" fill="#91bd62"/>`).join("")+[[-22,-44],[-4,-54],[12,-46],[24,-44]].map(([x,y])=>O(x,y,2.4,"#f4d35e")).join("");
+const aloe=()=>[-60,-35,-12,12,35,60].map((a,i)=>`<path d="M-3 0L0 -${17-Math.abs(a)/12}L3 0Z" fill="${i%2?"#6fa58a":"#8abb9f"}" transform="rotate(${a})"/>`).join("")+`<path d="M0 -6V-24M4 -5L9 -20" stroke="#7a8f5a" stroke-width="1.800"/>`+R(-2.4,-32,4.8,11,2.4,"#e9583c")+R(6.8,-27,4.4,9,2.2,"#f0823c");
+/* things in the gardens */
+const GARDEN={
+ poolA:()=>R(-34,-24,68,48,10,"#efe6d6")+R(-28,-18,56,36,8,"#4fb8dd")+R(-28,-18,56,30,8,"#74cdea")+`<path d="M-18 -6q5 -4 10 0t10 0M-2 6q5 -4 10 0t10 0" stroke="#fff" stroke-opacity=".75" stroke-width="2" fill="none" stroke-linecap="round"/>`+O(15,-9,5,"#ff8f7a")+O(15,-9,2.2,"#74cdea"),
+ poolB:()=>`<path d="M-30 4C-34 -22 -6 -26 4 -16C16 -26 38 -14 33 6C28 24 8 20 0 18C-12 24 -28 20 -30 4Z" fill="#d9a584"/><path d="M-24 3C-27 -16 -6 -20 4 -10C15 -19 31 -10 27 5C23 18 8 14 0 12C-10 18 -23 15 -24 3Z" fill="#66c6e6"/><path d="M-14 0q5 -4 10 0t10 0" stroke="#fff" stroke-opacity=".75" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+ tramp:()=>lite(`<ellipse cx="4" cy="6" rx="21" ry="17" fill="${SH}"/>`,.2)+`<ellipse cx="0" cy="0" rx="21" ry="17" fill="#3f8fd0"/><ellipse cx="0" cy="0" rx="16" ry="12.500" fill="#3a3a48"/><path d="M-9 -6Q0 -10 9 -6" stroke="#fff" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+ veg:()=>{let o=R(-24,-17,48,34,4,"#a87850");for(let r=0;r<3;r++){o+=R(-21,-13+r*10,42,6,3,"#8a5f3d");for(let c=0;c<6;c++)o+=O(-17+c*7,-10+r*10,2.8,["#6fbf57","#8fce5f","#e2574a"][r===1&&c%2?2:(r+c)%2])}return o},
+ braai:()=>O(0,0,25,"#e3d3b8")+lite(O(0,0,19,"#fff"),.35)+R(-6,-9,12,17,5,"#3f4048")+R(-4.500,-7,9,13,3,"#e4683a")+`<path d="M-4 -3h8M-4 1h8M-4 5h8" stroke="#3f4048" stroke-width="1.200"/>`+R(-20,-5,7,10,3,"#4d9a93")+R(13,-5,7,10,3,"#d98a3d")+R(-4,14,9,7,3,"#7a52bd"),
+ wash:L=>`<path d="M-26 0V-27M26 0V-27" stroke="#8b8f9c" stroke-width="3" stroke-linecap="round"/><path d="M-26 -26Q0 -22 26 -26" stroke="#c9ccd4" stroke-width="1.500" fill="none"/>`+R(-20,-24,10,14,1.5,"#fff")+R(-7,-23,8,11,1.5,"#ef8f8a")+R(4,-23,7,16,1.5,"#6fb0dd")+R(14,-24,8,10,1.5,"#ffd15c"),
+ dog:()=>`<ellipse cx="1" cy="1" rx="11" ry="3" fill="${SH}" opacity=".18"/><path d="M-6 0V-5M6 0V-5M10 -9q5 -2 4 -7" stroke="#9c6a3f" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-8" rx="10.500" ry="5.500" fill="#b98250"/>${O(-10,-13,5,"#b98250")}<path d="M-8 -17l3 6" stroke="#7d5230" stroke-width="3.500" stroke-linecap="round"/>${O(-14.5,-12.5,1.6,"#2f2f3a")}${O(-11,-14.5,1,"#2f2f3a")}`};
 const bakkie=()=>{const G="#e8a917",Y="#ffd15c",S="#c4850c",W="#2d4660";let o="";
  [[-19,-25],[13,-25],[-19,13],[13,13]].forEach(([x,y])=>o+=R(x,y,6,13,3,"#2f2f3a"));
  o+=R(-22,-14,6,5,2.2,S)+R(16,-14,6,5,2.2,S)+R(-17,-34,34,68,8.5,S)+R(-17,-34,34,66,8.5,G)+R(-12.5,-31,25,15,6,Y)+`<path d="M-5 -29v11M5 -29v11" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/><path d="M-13.5 -14.5Q0 -18.5 13.5 -14.5L11.5 -6H-11.5Z" fill="${W}"/><path d="M-9 -14.3L-5.5 -7.5" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>`;
@@ -552,7 +593,7 @@ const carArt=(f,w=30,h=50,long)=>{const X=-w/2,Y=-h/2;let o="";
  o+=long?R(X+3.5,Y+21,w-7,h-27,4,"#fff",'fill-opacity=".45"')+`<path d="M0 ${Y+24}V${Y+h-9}" stroke="${SH}" stroke-opacity=".14" stroke-width="1.6"/>`:R(X+5,Y+h-11,w-10,5,2.5,"#314a63")+R(X+4,Y+22,w-8,15,5,"#fff",'fill-opacity=".32"');
  return o+O(X+6,Y+3.5,3,"#fff6c8")+O(X+w-6,Y+3.5,3,"#fff6c8")+R(X+3,Y+h-4,6,3,1.5,"#e2453c")+R(X+w-9,Y+h-4,6,3,1.5,"#e2453c")};
 const lawnBird=()=>`<ellipse cx="0" cy="-6" rx="10" ry="6.5" fill="#7c776c"/><path d="M-2 -9q6 -2 9 3" stroke="#4f8f7c" stroke-width="2.6" fill="none"/><circle cx="-9" cy="-13" r="4" fill="#8b8578"/><path d="M-12 -13q-8 1 -10 9" stroke="#3b3432" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-2 0v6M3 0v6" stroke="#8a4b3a" stroke-width="1.8"/>`;
-const bushArt=()=>[[-14,0],[-2,-5],[11,0],[4,3],[-8,4]].map(([x,y],i)=>O(x,y-6,7,GREEN[0])+O(x-1,y-8,4.2,i%2?"#f0529c":"#e2408b")).join("");
+const bushArt=(a="#f0529c",b="#e2408b")=>[[-14,0],[-2,-5],[11,0],[4,3],[-8,4]].map(([x,y],i)=>O(x,y-6,7,GREEN[0])+O(x-1,y-8,4.2,i%2?a:b)).join("");
 const petalArt=n=>{const r=rnd(n*97+5);let o="";for(let i=0;i<34;i++){const x=(r()*90-45).toFixed(1),y=(r()*90-45).toFixed(1);o+=`<ellipse cx="${x}" cy="${y}" rx="2.7" ry="1.7" fill="#c5a3f0" transform="rotate(${(r()*180)|0} ${x} ${y})"/>`}return o};
 const tuftArt=c=>{const r=rnd(9);let o="";for(let i=0;i<26;i++)o+=`<path d="M${(r()*230+5)|0} ${(r()*225+10)|0}l2 -5l2 5" stroke="${c}" stroke-width="2" fill="none"/>`;return o};
 let hid=0;
@@ -585,8 +626,11 @@ const ICON={
 /* sprites: each drawing is turned into a picture once, then copied to the road every frame */
 const VEH={me:()=>bakkie(),red:()=>carArt("#d9534a"),blue:()=>carArt("#3fa7e0"),white:()=>carArt("#f4f5f7"),green:()=>carArt("#4fa37a"),van:()=>carArt("#f3f0ea",36,76,1)};
 const SPR={
- h0:[L=>house(L,92,92,ROOF[0],L.brick),-52,-98,140,122],h1:[L=>house(L,88,86,ROOF[1],"#fff1dc"),-52,-92,140,116],h2:[L=>house(L,84,80,ROOF[2],L.brick),-52,-86,140,110],h3:[L=>house(L,92,90,ROOF[3],"#fff1dc"),-52,-96,140,120],
+ ...Object.fromEntries(HOUSES.map((o,i)=>["h"+i,[L=>house(L,o),-o[0]/2-8,-o[1]-16,o[0]+58,o[1]+34]])),
  jac:[L=>tree(L,30,JAC),-38,-52,104,72],jacBig:[L=>tree(L,37,JAC),-46,-64,120,88],green:[L=>tree(L,28,GREEN),-36,-48,100,68],
+ jacPale:[L=>tree(L,33,PALE),-41,-57,112,80],deep:[L=>tree(L,35,DEEP),-44,-61,116,85],lime:[L=>tree(L,25,LIME),-32,-43,92,62],orange:[orange,-28,-38,84,56],cypress:[cypress,-18,-84,64,100],palm:[palm,-40,-88,108,108],thorn:[thorn,-40,-64,108,84],
+ bushO:[()=>bushArt("#ffb347","#f58a3c"),-24,-22,48,28],bushW:[()=>bushArt("#fff","#f6dfe8"),-24,-22,48,28],bushV:[()=>bushArt("#8f8be8","#6f74d6"),-24,-22,48,28],aloe:[aloe,-22,-36,44,42],
+ poolA:[GARDEN.poolA,-38,-28,76,56],poolB:[GARDEN.poolB,-38,-28,76,56],tramp:[GARDEN.tramp,-26,-22,56,48],veg:[GARDEN.veg,-28,-21,56,42],braai:[GARDEN.braai,-28,-28,56,56],wash:[GARDEN.wash,-32,-32,64,36],dog:[GARDEN.dog,-20,-22,40,28],
  bird:[()=>lawnBird(),-26,-20,40,30],bush:[()=>bushArt(),-24,-22,48,28],p0:[()=>petalArt(1),-48,-48,96,96],p1:[()=>petalArt(2),-48,-48,96,96],tuft:[L=>tuftArt(L.tuft),0,0,240,240]};
 for(const k in VEH){SPR["v_"+k]=[VEH[k],-26,-44,52,88];const [w,h]=SIZE[k]||SIZE.car;SPR["s_"+k]=[L=>shade(L,R(-w,-h,w*2,h*2,9,SH),L.car),-26,-44,72,108]}
 let sprites={},spriteKey="";
@@ -597,26 +641,39 @@ function loadSprites(light,res){
   im.src="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${x} ${y} ${w} ${h}">${f(LIGHT[light])}</svg>`)}
 }
 
-/* the street is made block by block from a fixed recipe, so it always looks the same */
-const BLOCK=180,blocks={};
+/* the street is made block by block from a fixed recipe, so it always looks the same.
+   Every block has one property on each side. Neighbours never get the same house. */
+const BLOCK=180,blocks={},FLAT=new Set(["p0","p1","bush","bushO","bushW","bushV","aloe","poolA","poolB","tramp","veg","braai"]);
+const LAWN=[null,"rgba(255,244,150,.2)","rgba(60,130,60,.16)","rgba(214,178,96,.26)","stripes"],BUSH=["bush","bush","bushO","bushW","bushV","aloe"],TREES=["green","deep","lime","orange","cypress","palm","thorn"],SMALL=["tramp","veg","braai","wash","poolB"];
 function block(i){
  if(blocks[i])return blocks[i];
  const flat=[],tall=[],s0=i*BLOCK;let h=Math.imul(i+977,2654435761);
- const r=()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const r=()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},one=l=>l[r()*l.length|0];
  for(const d of[-1,1]){
-  const style=(r()*3)|0,gate=s0+18+((r()*3)|0)*8,put=(k,x,s,far)=>(k[0]==="p"||k==="bush"?flat:tall).push({k,x:d*x,s,far});
-  flat.push({wall:style,x:d*66,a:s0,b:gate},{drive:1,x:d,s:gate,h:28},{wall:style,x:d*66,a:gate+28,b:s0+BLOCK});
-  put("h"+((r()*4)|0),152+r()*8,s0+50+r()*34);
-  if(r()<.78){const q=s0+116+r()*48;put(r()<.4?"jacBig":"jac",94,q);put("p0",64,q);if(r()<.7)put("p1",14+r()*20,q-20+r()*40)}else put("green",92,s0+126+r()*36);
-  if(r()<.6)put("bush",86,s0+72+r()*30);
-  if(r()<.35)put("bird",84+r()*24,s0+2+r()*10);
-  put(r()<.25?"jac":"green",204+r()*16,s0+4+r()*80);if(r()<.4)put("bush",112+r()*60,s0+24+r()*14);
-  for(let c=0;c<3;c++){const X=270+c*122;put("h"+((r()*4)|0),X+r()*14,s0+30+r()*76);if(r()<.8)put(r()<.45?"jacBig":"green",X+52+r()*14,s0+100+r()*70)}
+  const n=HOUSES.length,hid=c=>(((i*5+(d>0?7:0)+c*3)%n)+n)%n,put=(k,x,s,a)=>(a!=null||FLAT.has(k)?flat:tall).push({k,x:d*x,s,a});
+  const wall=r()*6|0,plan=r(),open=plan<.13,late=!open&&plan<.55,hs=late?s0+104+r()*18:s0+48+r()*24,gate=open?s0+76+r()*20:hs-38-r()*6,own=hid(0),wide=HOUSES[own][0],X=105+wide/2+r()*12,long=r()<.5;
+  flat.push({lawn:one(LAWN),x:d*66,s:s0,w:166},{side:wall,x:d*66,s:s0,w:r()<.7?150:60},{wall,x:d*66,a:s0,b:gate},{drive:r()*3|0,x:d,s:gate,h:28,w:long?64+wide*.6:64},{wall,x:d*66,a:gate+28,b:s0+BLOCK});
+  if(r()<.55)flat.push({gate:1,x:d*66,s:gate,h:28});
+  if(open){                                                       /* a big garden, with the house out of sight */
+   put(r()<.5?"poolA":"poolB",150+r()*20,s0+46+r()*14);put(one(["braai","tramp","veg"]),142+r()*30,s0+128+r()*16);put(one(TREES),196+r()*16,s0+96+r()*20);put(one(TREES),122,s0+150+r()*12);if(r()<.6)put("dog",116+r()*12,s0+84+r()*10)
+  }else{
+   put("h"+own,X,hs);
+   if(r()<.32)put("v_"+one(["red","blue","white","green"]),X-6,gate+14,(r()<.5?1:-1)*Math.PI/2);
+   if(late){if(r()<.75)put(r()<.35?"poolA":one(SMALL),158+r()*22,s0+32+r()*8)}else if(r()<.5)put(one(["dog","wash","aloe","veg"]),140+r()*30,s0+166+r()*6);
+   if(r()<.6)put(one(BUSH),X-wide*.3,hs-7);if(r()<.45)put(one(BUSH),X+wide*.34,hs-6)
+  }
+  const q=late?s0+8+r()*18:s0+122+r()*40,pick=r();              /* the tree on the pavement: mostly jacarandas */
+  if(pick<.7){put(one(["jac","jacBig","jacPale"]),94,q);put("p0",64,q);if(r()<.7)put("p1",14+r()*20,q-20+r()*40)}else if(pick<.94)put(one(TREES),94,q);
+  if(r()<.6)put(one(BUSH),85,late?s0+52+r()*10:hs+12+r()*24);
+  if(r()<.3)put("bird",84+r()*24,late?s0+146+r()*20:s0+4+r()*8);
+  if(r()<.75)put(r()<.3?one(["jac","jacPale"]):one(TREES),X+wide/2+16+r()*10,s0+6+r()*150);
+  for(let c=1;c<4;c++){const Y=164+c*122;if(r()<.9){put("h"+hid(c),Y+r()*14,s0+30+r()*70)}else put(r()<.5?"poolA":"braai",Y,s0+60);if(r()<.8)put(r()<.4?one(["jac","jacBig","jacPale"]):one(TREES),Y+54+r()*14,s0+100+r()*70);if(r()<.3)put(one(SMALL),Y+r()*20,s0+150+r()*16)}
  }
  tall.sort((a,b)=>b.s-a.s);return blocks[i]={flat,tall};
 }
 
 /* draws one picture of the road. view: {x,y = where her car sits on the screen, z = scale, w,h} */
+const WALLS=L=>[L.wall,L.brick,"#fff","#5fae57","#4a4757","#f3c9a5"];
 function drawRoad(g,v,sim,world,light,time,dpr,dark){
  const L=LIGHT[light],me=sim.me,cam=me.s,z=v.z,top=cam+v.y/z+10,bot=cam-(v.h-v.y)/z-10,hw=v.w/2/z+70;
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=L.grass;g.fillRect(0,0,v.w,v.h);
@@ -628,11 +685,17 @@ function drawRoad(g,v,sim,world,light,time,dpr,dark){
  const i0=Math.floor(bot/BLOCK)-1,i1=Math.floor(top/BLOCK)+1,lo=world.deadEnd?0:-1e9;
  const each=(key,f)=>{for(let i=i1;i>=i0;i--)if(i>=lo)for(const o of block(i)[key])if(o.x==null||Math.abs(o.x)<hw)f(o)};
  each("flat",o=>{
-  if(o.drive){g.fillStyle=L.pave;g.fillRect(o.x<0?-112:48,-o.s-o.h,64,o.h);return}
+  if(o.lawn!==undefined){if(o.lawn){const x=o.x<0?-66-o.w:66;if(o.lawn==="stripes"){g.fillStyle="rgba(255,255,255,.1)";for(let k=0;k<BLOCK;k+=30)g.fillRect(x,-o.s-k-15,o.w,15)}else{g.fillStyle=o.lawn;g.fillRect(x,-o.s-BLOCK,o.w,BLOCK)}}return}
+  if(o.side!=null){g.fillStyle=WALLS(L)[o.side];g.fillRect(o.x<0?-66-o.w:66,-o.s-2,o.w,4);return}
+  if(o.gate){g.fillStyle="#4a4757";g.fillRect(o.x-1.5,-o.s-o.h,3,o.h);for(let s=o.s+3;s<o.s+o.h;s+=5)g.fillRect(o.x-3,-s-1,6,2);return}
+  if(o.drive!=null){g.fillStyle=L.pave;g.fillRect(o.x<0?-66:48,-o.s-o.h,18,o.h);g.fillStyle=[L.pave,"#d3a083","#cbc9c6"][o.drive];g.fillRect(o.x<0?-48-o.w:66,-o.s-o.h,o.w-18,o.h);
+   if(o.drive===1){g.fillStyle="rgba(255,255,255,.22)";for(let x=72;x<48+o.w-3;x+=9)g.fillRect(o.x*x-.8,-o.s-o.h,1.6,o.h)}return}
   if(o.wall!=null){const h=o.b-o.a;g.fillStyle="rgba(42,27,58,"+L.a+")";g.fillRect(o.x-3+(light==="gold"?9:3),-o.b+4,6,h);
    if(o.wall===2){g.strokeStyle="#fff";g.lineWidth=2.2;g.beginPath();g.moveTo(o.x,-o.a);g.lineTo(o.x,-o.b);g.stroke();g.fillStyle="#fff";for(let s=o.a+3;s<o.b;s+=8)g.fillRect(o.x-3.5,-s-1.5,7,3)}
-   else{g.fillStyle=o.wall?L.brick:L.wall;g.fillRect(o.x-3.5,-o.b,7,h);g.fillStyle="rgba(255,255,255,.35)";g.fillRect(o.x-3.5,-o.b,2.5,h)}return}
-  spr(o.k,o.x,o.s)});
+   else if(o.wall===3){g.fillStyle="#5fae57";g.fillRect(o.x-5,-o.b,10,h);for(let s=o.a+6;s<o.b-3;s+=11){g.fillStyle="#5fae57";g.beginPath();g.arc(o.x,-s,7,0,7);g.fill();g.fillStyle="#7cc56d";g.beginPath();g.arc(o.x-1.5,-s-1.5,4.2,0,7);g.fill()}}
+   else if(o.wall===4){g.strokeStyle="#4a4757";g.lineWidth=2.2;g.beginPath();g.moveTo(o.x,-o.a);g.lineTo(o.x,-o.b);g.stroke();g.fillStyle="#4a4757";for(let s=o.a+3;s<o.b;s+=6)g.fillRect(o.x-3,-s-1,6,2)}
+   else{g.fillStyle=WALLS(L)[o.wall];g.fillRect(o.x-3.5,-o.b,7,h);g.fillStyle="rgba(255,255,255,.35)";g.fillRect(o.x-3.5,-o.b,2.5,h)}return}
+  spr(o.k,o.x,o.s,o.a)});
  g.fillStyle=L.line;let home=[];
  for(let s=Math.floor(from/27)*27;s<top;s+=27){const m=s+7;if(m<from+8||(world.noLine||[]).some(([a,b])=>m>a&&m<b))continue;g.fillRect(-1.7,-s-15,3.4,15)}
  if(world.deadEnd&&bot<-40){g.fillStyle=L.brick;for(const d of[-1,1])g.fillRect(d<0?-Math.min(hw,190):30,60,Math.min(hw,190)-30,8);g.fillStyle=L.pave;g.fillRect(-26,52,52,Math.max(0,-bot-52));g.fillStyle="#fff";g.fillRect(-32,54,7,20);g.fillRect(25,54,7,20);home=[["bush",48,-92],["bird",74,-116],["jacBig",-86,-124],["green",112,-150],["jac",170,-204],["h0",-120,-226]]}
@@ -722,7 +785,8 @@ const SND=(()=>{
    far=now()+14;timer=setInterval(around,400);calls()}
   if(ac.state!=="running")ac.resume().catch(()=>{});level()};
  return{begin,level,play:n=>use(fx,FX[n]),hadi:()=>call("short",.55,fx),place:p=>{place=p},
-  engine:(v,on)=>{if(!eng)return;const t=now();eng.o.frequency.setTargetAtTime(50+v*.55,t,.12);eng.q.gain.setTargetAtTime(on?.075+v*.0004:0,t,.15);eng.wg.gain.setTargetAtTime(on?.022:0,t,.15)},
+  /* silent when the car stands still, and it fades in as the car picks up speed */
+  engine:v=>{if(!eng)return;const t=now(),k=v>3?Math.min(1,v/45):0;eng.on=k;eng.o.frequency.setTargetAtTime(50+v*.55,t,.12);eng.q.gain.setTargetAtTime(k*(.06+v*.0004),t,.15);eng.wg.gain.setTargetAtTime(k*.018,t,.15)},purr:()=>eng?eng.on||0:0,
   hush:on=>{if(!ac)return;(on?ac.suspend():ac.resume()).catch(()=>{})},talk:on=>{talking=on;level()},state:()=>ac?ac.state:"none"};
 })();
 
@@ -749,7 +813,7 @@ const status=id=>{const s=(save.drives[id]||{}).st;return s==="clean"?[ICON.yes,
 const h2=(t,tag="h2")=>`<${tag} tabindex="-1" id="top">${t}</${tag}>`;
 const says=l=>cfg.hadi?`<p class="says">Hadi: ${tr(l)}</p>`:"";
 const ruleBox=r=>`<div class="box"><h3>${tr(r.title)}</h3><p>${tr(r.rule)}</p></div>`+(r.local?`<div class="box local"><h3>${T("local")}</h3><p>${tr(r.local)}</p></div>`:"")+(cfg.explain==="compare"&&r.czech?`<div class="box cz"><h3>${T("czech")}</h3><p>${tr(r.czech)}</p></div>`:"");
-const readBtn=()=>TALK.ok?btn("read",TALK.on?T("stopRead"):T("read"),"mid",'id="readb"')+(cfg.lang==="cz"&&TALK.noCzech()?`<p class="small">${T("noVoice")}</p>`:""):"";
+const readBtn=()=>TALK.ok?btn("read",TALK.on?T("stopRead"):T("read"),"mid",'id="readb"')+(TALK.dead?`<p class="small" role="status">${T("noSpeech")}</p>`:cfg.lang==="cz"&&TALK.noCzech()?`<p class="small">${T("noVoice")}</p>`:""):"";
 
 const SCREENS={
  home(){return{mood:S.say.l&&S.say.l.joke?"wink":"hello",html:h2(UI.name.en,"h1")+`<p>${T("tagline")}</p>`+says(line("hello","home"))+
@@ -793,16 +857,20 @@ let sheetH=0;
 function measure(){const off=sheet.classList.contains("off");sheetH=wideMq.matches||off?0:sheet.offsetHeight;document.documentElement.style.setProperty("--sh",sheetH+"px")}
 
 /* read aloud: only the rule, never the jokes */
-const TALK={ok:"speechSynthesis"in window,on:false,
+const TALK={ok:"speechSynthesis"in window,on:false,dead:false,
  noCzech(){const v=speechSynthesis.getVoices();return v.length>0&&!v.some(x=>/^cs/i.test(x.lang))},
  text(l){const name=view();if(name==="tip"){const t=TIPS.find(x=>x.id===S.tip);return[t.title,...t.text].map(o=>o[l]).join(". ")}
   const d=S.drive,o=d&&d.pick&&pickOf(S.scn,d);if(!o)return"";const r=RULES.find(x=>x.id===o.rule);
   return[o.result,r.title,r.rule,r.local].filter(Boolean).map(x=>x[l]).concat(cfg.explain==="compare"&&r.czech?[UI.czech[l]+": "+r.czech[l]]:[]).join(". ").replace(/([.!?])\. /g,"$1 ")},
  start(){if(!this.ok)return;const l=cfg.lang==="cz"&&!this.noCzech()?"cz":"en",text=this.text(l);if(!text)return;speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(text);u.lang=l==="cz"?"cs-CZ":"en-ZA";u.rate=.95;const v=speechSynthesis.getVoices();u.voice=(l==="cz"?v.find(x=>/^cs/i.test(x.lang)):v.find(x=>/^en.ZA/i.test(x.lang))||v.find(x=>/^en.GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang)))||null;
-  const id=this.id=(this.id||0)+1;u.onend=u.onerror=()=>{if(id===this.id)this.set(false)};this.set(true);speechSynthesis.speak(u)},
+  const id=this.id=(this.id||0)+1;let began=false;u.onstart=()=>{began=true;this.dead=false};
+  u.onend=u.onerror=()=>{if(id!==this.id)return;this.set(false);if(!began&&!this.dead){this.dead=true;render()}};   /* ended without a sound: say so on the screen */
+  this.set(true);speechSynthesis.speak(u)},
  set(on){this.on=on;SND.talk(on);const b=$("readb");if(b)b.textContent=T(on?"stopRead":"read")},
- stop(){if(this.ok&&this.on){this.id++;speechSynthesis.cancel();this.set(false)}}};
+ /* explanations read themselves, just after the chime */
+ auto(){clearTimeout(this.wait);if(cfg.autoRead&&cfg.sound)this.wait=setTimeout(()=>this.start(),650)},
+ stop(){clearTimeout(this.wait);if(this.ok&&this.on){this.id++;speechSynthesis.cancel();this.set(false)}}};
 if(TALK.ok)speechSynthesis.onvoiceschanged=()=>{if($("readb")&&!TALK.on)render()};
 
 /* what the buttons do */
@@ -826,6 +894,7 @@ function act(a){
  SND.begin();if(name!=="pick"||arg!=="go")SND.play("tap");
  ACT[name](arg);
  if($("page").hidden)render();
+ if((name==="open"||name==="tip")&&S.screen==="tip")TALK.auto();
  SND.place("moot");
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)act(b.dataset.a)});
@@ -871,10 +940,10 @@ function advance(dt){
    if(d.phase==="good")SND.play("good");if(d.phase==="explain")SND.play("oops");
    if(d.phase==="end"&&was){record(save,S.scn.id,d.miss);store();SND.play("done");if(cfg.hadi)setTimeout(SND.hadi,900)}
    render();
-   if(cfg.autoRead&&d.phase==="explain")TALK.start()}
-  const moving=d.ts>.5,me=d.sim.me;SND.engine(moving?me.v:0,true);
+   if(d.phase==="explain"||d.phase==="good")TALK.auto()}
+  const me=d.sim.me,moving=d.ts>.5&&me.v>3;SND.engine(moving?me.v:0);
   if(me.ind&&moving){const b=Math.floor(d.sim.t/.4);if(b!==tickAt){tickAt=b;SND.play(b%2?"tick":"tock")}}
- }else{phase=S.screen==="drive"?phase:"";SND.engine(0,false);
+ }else{phase=S.screen==="drive"?phase:"";SND.engine(0);
   if(S.screen!=="drive"&&!(S.from==="drive"&&S.screen==="settings")&&!still.matches){stepSim(demo,dt);if(demo.cars.length<1)demo.cars.push({id:"d",kind:["red","blue","white","green"][Math.random()*4|0],x:24,s:demo.me.s+900+Math.random()*900,v:60,vt:60})}}
 }
 const DEMO={petals:true};
@@ -887,7 +956,7 @@ function frame(t){
 }
 addEventListener("resize",resize);wideMq.addEventListener("change",resize);
 if(window.ResizeObserver)new ResizeObserver(()=>measure()).observe(sheet);
-window.SADS={S,save,cam,advance,act,view:()=>({W,H,sheetH,z:cam.z,y:cam.y}),sprites:()=>Object.keys(sprites).length};   /* used by the tests */
+window.SADS={purr:SND.purr,scenery:i=>[...block(i).flat,...block(i).tall].filter(o=>o.k).map(o=>({k:o.k,x:o.x,s:o.s,car:o.a!=null,box:SPR[o.k]&&SPR[o.k].slice(1)})),S,save,cam,advance,act,view:()=>({W,H,sheetH,z:cam.z,y:cam.y}),sprites:()=>Object.keys(sprites).length};   /* used by the tests */
 resize();requestAnimationFrame(frame);
 }
 </script>

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2026-12-22)
+- Fixed: right choices and tip cards are now read out by themselves too, not only wrong choices.
+- A short note appears when the browser can't read aloud.
+
+## 0.3.0 (2026-12-22)
+- The car makes sounds only while it is moving.
+- Much more varied streets: 14 different houses, more kinds of trees and flowers, different walls, gates and driveways, and gardens with pools, braai areas, vegetable beds and washing lines.
+- The dark theme is now the default.
+- The explanation after a wrong choice is now read out by itself by default. It stays quiet when the sound is off.
+- Older saves get these two new defaults once. After that, your own choice is kept.
+
 ## 0.2.0 (2026-12-22)
 - Subtle dark theme, with a button on the screens outside a drive and a switch in Settings. The choice is remembered.
 - The checks now play every screen in both themes and measure that the text is easy to read.
