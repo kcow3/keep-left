@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keep Left: Learn to drive in South Africa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A small, friendly game about driving on the left in South Africa, in English and Czech.">
+<meta name="theme-color" content="#bfe4f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d7280'/%3E%3Cpath d='M16 3v26' stroke='%23fff' stroke-width='2.500' stroke-dasharray='6 4'/%3E%3Crect x='4' y='8' width='9' height='17' rx='3' fill='%23ffc42e'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--ink:#2b2f45;--jac:#7a52bd;--jacd:#5c3a99;--lil:#efe4ff;--sky:#bfe4f5;--line:#d8dcea;--card:#fff;--soft:#565b73;--grey:#f3f4f9;--seg:#eceef6;--off:#b9bdcc;--dot:#dfe2ee;--blue:#e7f4fb;--green:#e9f6df;--sand:#fff1dc;--drop:rgba(43,47,69,.18);--focus:#7a52bd;--sh:0px;--sw:0px;--px:18px;--pb:calc(18px + env(safe-area-inset-bottom))}
+:root[data-theme=dark]{color-scheme:dark;--ink:#ece8f5;--jac:#8159c8;--jacd:#5b3c96;--lil:#40375c;--sky:#6f6a9e;--line:#4d466a;--card:#2a2640;--soft:#b9b3cf;--grey:#353050;--seg:#1f1c31;--off:#625c80;--dot:#4d466a;--blue:#2b3f55;--green:#31483a;--sand:#4d4036;--drop:rgba(0,0,0,.3);--focus:#cdb0f5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--sky);color:var(--ink);font:500 17px/1.45 Nunito,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;font-weight:800;line-height:1.15}h1{font-size:32px}h2{font-size:22px}h3{font-size:17px}p{margin:0}
+#road{position:fixed;left:0;top:0;display:block;touch-action:manipulation}
+button{font-family:inherit;font-size:17px;font-weight:800;line-height:1.2;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,h2:focus-visible,h1:focus-visible{outline:3px solid var(--focus);outline-offset:2px}h1:focus,h2:focus{outline:none}
+#hud{position:fixed;left:0;right:var(--sw);top:0;padding:10px 12px;display:flex;gap:8px;z-index:5;pointer-events:none}
+#hud>*{pointer-events:auto}
+.round{width:48px;height:48px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 0 var(--drop)}
+.round svg{width:24px;height:24px}
+.lang{display:flex;background:var(--card);border-radius:24px;padding:2px;box-shadow:0 2px 0 var(--drop)}
+.lang button{min-width:46px;height:44px;border-radius:22px;font-size:16px}
+.lang button[aria-pressed=true]{background:var(--jac);color:#fff}
+.space{flex:1}
+#toast{position:fixed;left:0;right:var(--sw);top:66px;display:flex;justify-content:center;z-index:4;pointer-events:none}
+#toast span{background:#2b2f45;color:#fff;font-weight:800;padding:9px 18px;border-radius:22px}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:80%;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:26px 26px 0 0;padding:20px var(--px) var(--pb);z-index:3;transition:transform .28s ease-out}
+#sheet.tall{max-height:88%}
+#sheet.off{transform:translateY(110%)}
+#sheet>*+*{margin-top:12px}
+#skyside{display:none}
+#hadi{position:fixed;right:10px;bottom:calc(var(--sh) - 15px);width:104px;z-index:2;pointer-events:none;transition:bottom .28s ease-out}
+#hadi svg{display:block;width:100%;height:auto}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 16px 8px 12px;border:2px solid var(--line);border-bottom-width:5px;border-radius:27px;text-align:left;font-size:18px;background:var(--card)}
+.opt:active,.big:active{transform:translateY(2px)}
+.opt i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--jac);color:#fff;display:grid;place-items:center;font-style:normal;font-size:16px}
+.opts{display:grid;gap:9px}
+.big{width:100%;min-height:56px;border-radius:28px;background:var(--jac);color:#fff;font-size:20px;box-shadow:0 4px 0 var(--jacd);padding:8px 18px}
+.foot{position:sticky;bottom:calc(-1*var(--pb));margin:12px calc(-1*var(--px)) calc(-1*var(--pb))!important;padding:10px var(--px) var(--pb);background:linear-gradient(transparent,var(--card) 12px);z-index:2}
+.big.go{min-height:72px;font-size:28px}
+.mid{min-height:48px;border-radius:24px;padding:8px 18px;border:2px solid var(--line);background:var(--card)}
+.row{display:flex;flex-wrap:wrap;gap:9px}.row>*{flex:1 1 auto}
+.small{font-size:16px;color:var(--soft)}
+.box{border-radius:16px;padding:12px 14px;background:var(--grey)}.box h3+p{margin-top:3px}
+.box.cz{background:var(--blue)}.box.ok{background:var(--green)}.box.local{background:var(--sand)}
+.says{background:var(--lil);border-radius:16px;padding:10px 14px;font-weight:700}
+.head{display:flex;align-items:center;gap:10px}.head svg{flex:none;width:30px;height:30px}
+.card{display:block;width:100%;text-align:left;border-radius:20px;padding:14px 16px;background:var(--lil)}
+.card b{font-size:20px;font-weight:800;display:block}.card span{display:block;font-weight:500;line-height:1.35}
+.st{display:flex!important;align-items:center;gap:7px;margin-top:6px;font-weight:700!important;font-size:16px}.st svg{width:20px;height:20px;flex:none}
+.areas{list-style:none;margin:6px 0 0;padding:0;color:var(--soft);font-size:16px}.areas li{padding:3px 0}
+.set{display:grid;gap:8px;padding-top:2px}
+.seg{display:flex;gap:4px;background:var(--seg);border-radius:24px;padding:4px}
+.seg button{flex:1;min-height:44px;border-radius:20px;font-size:16px;padding:6px 8px}
+.seg button[aria-pressed=true]{background:var(--jac);color:#fff}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;text-align:left;padding:0;font-size:17px}
+.sw i{flex:none;width:56px;height:32px;border-radius:16px;background:var(--off);position:relative}
+.sw i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true] i{background:var(--jac)}.sw[aria-checked=true] i::after{left:28px}
+label.vol{display:grid;grid-template-columns:1fr;gap:2px;font-weight:800}
+input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
+.dots{display:flex;gap:8px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--dot)}.dots i.on{background:var(--jac)}
+.pic svg{display:block;width:100%;height:auto;max-height:170px;border-radius:16px}
+#page{position:fixed;inset:0;background:var(--card);z-index:9;overflow:auto;padding:18px;-webkit-overflow-scrolling:touch}
+#page[hidden]{display:none}#page .in{max-width:1100px;margin:auto;display:grid;gap:14px}
+#page table{border-collapse:collapse;width:100%;font-size:16px}#page td,#page th{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wide{overflow-x:auto}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+@media(min-width:900px),(orientation:landscape) and (max-height:520px){
+ :root{--sw:min(46vw,430px);--px:26px;--pb:22px}
+ #sheet,#sheet.tall{left:auto;width:var(--sw);top:168px;max-height:none;border-radius:26px 0 0 0;padding-top:26px}
+ #sheet.off{transform:none}
+ #skyside{display:block;position:fixed;right:0;top:0;width:var(--sw);height:200px;background:var(--sky);z-index:1}
+ #hadi{bottom:auto;top:12px;right:calc(var(--sw)/2 - 90px);width:176px;transition:none}
+ body.nohadi #sheet{top:0;border-radius:0}
+}
+@media(orientation:landscape) and (max-height:520px){:root{--px:16px;--pb:14px}#sheet,#sheet.tall{top:0;border-radius:0;padding-top:14px}#hadi{display:none}.big.go{min-height:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="road" aria-hidden="true"></canvas>
+<div id="skyside"></div>
+<div id="hud"></div>
+<div id="toast" role="status"></div>
+<div id="hadi"></div>
+<main id="sheet" aria-live="polite"></main>
+<div id="page" hidden></div>
+<script id="content">
+/* ===== CONTENT: everything she reads. Change texts here, not in the game code. =====
+   Every text has English (en) and Czech (cz). A rule is "draft" until it has been reviewed. */
+const VERSION={no:"0.2.0",date:"2026-12-22",stage:0};
+
+const UI={
+ name:{en:"Keep Left",cz:"Keep Left"},
+ tagline:{en:"Learn to drive in South Africa",cz:"Nauč se jezdit v Jižní Africe"},
+ drives:{en:"Drives",cz:"Jízdy"},
+ start:{en:"Start",cz:"Začít"},
+ again:{en:"Drive again",cz:"Jet znovu"},
+ tips:{en:"Good to know",cz:"Dobré vědět"},
+ settings:{en:"Settings",cz:"Nastavení"},
+ later:{en:"Coming later",cz:"Přibude později"},
+ st_none:{en:"Not tried yet",cz:"Zatím nezkoušeno"},
+ st_miss:{en:"Completed with mistakes",cz:"Dokončeno s chybami"},
+ st_clean:{en:"Completed without mistakes",cz:"Dokončeno bez chyb"},
+ back:{en:"Back",cz:"Zpět"},
+ home:{en:"To the menu",cz:"Do menu"},
+ goDrive:{en:"Let's drive",cz:"Jedeme"},
+ pause:{en:"Pause",cz:"Pauza"},
+ paused:{en:"Paused",cz:"Pauza"},
+ cont:{en:"Continue",cz:"Pokračovat"},
+ restart:{en:"Start this drive again",cz:"Začít jízdu znovu"},
+ soundOn:{en:"Sound is on",cz:"Zvuk je zapnutý"},
+ soundOff:{en:"Sound is off",cz:"Zvuk je vypnutý"},
+ language:{en:"Language",cz:"Jazyk"},
+ good:{en:"Good choice!",cz:"Dobrá volba!"},
+ goodTime:{en:"Good timing!",cz:"Dobré načasování!"},
+ oops:{en:"Oops, let's look at that",cz:"Jejda, podíváme se na to"},
+ rule:{en:"The rule",cz:"Pravidlo"},
+ local:{en:"What you will see",cz:"Co uvidíš na silnici"},
+ czech:{en:"In Czechia",cz:"V Česku"},
+ rightChoice:{en:"The right choice",cz:"Správná volba"},
+ rightWait:{en:"Wait until no car is coming, then tap Go",cz:"Počkej, až nic nepojede, a pak klepni na Jet"},
+ retry:{en:"Try again",cz:"Zkusit znovu"},
+ next:{en:"Drive on",cz:"Jet dál"},
+ go:{en:"Go",cz:"Jet"},
+ read:{en:"Read aloud",cz:"Přečíst nahlas"},
+ stopRead:{en:"Stop reading",cz:"Přestat číst"},
+ driving:{en:"Watch the road. Hadi will ask you when it's time to choose.",cz:"Sleduj silnici. Až bude čas na volbu, Hadi se zeptá."},
+ drivingNoHadi:{en:"Watch the road. You will see a question when it's time to choose.",cz:"Sleduj silnici. Až bude čas na volbu, uvidíš otázku."},
+ step:{en:"Choice {n} of {m}",cz:"Volba {n} z {m}"},
+ look:{en:"Look what happens",cz:"Podívej, co se stane"},
+ endTitle:{en:"You're there!",cz:"Jsi v cíli!"},
+ endClean:{en:"You made every choice right the first time.",cz:"Všechny volby byly správně hned napoprvé."},
+ endMiss:{en:"You finished the drive. Drive it again whenever you like, and see if you can make every choice right the first time.",cz:"Jízda je hotová. Můžeš ji kdykoli zopakovat a zkusit všechny volby správně hned napoprvé."},
+ explain:{en:"Explanations",cz:"Vysvětlení"},
+ exSA:{en:"South Africa only",cz:"Jen Jižní Afrika"},
+ exCZ:{en:"Compare with Czechia",cz:"Porovnat s Českem"},
+ autoRead:{en:"Read explanations aloud by themselves",cz:"Číst vysvětlení nahlas automaticky"},
+ noVoice:{en:"This device has no Czech voice, so the English text is read.",cz:"Toto zařízení nemá český hlas, proto se čte anglický text."},
+ sound:{en:"Sound",cz:"Zvuk"},
+ dark:{en:"Dark theme",cz:"Tmavý vzhled"},
+ volFx:{en:"Sound effects",cz:"Zvukové efekty"},
+ volBg:{en:"Background sounds",cz:"Zvuky okolí"},
+ hadiOn:{en:"Show Hadi, the guide",cz:"Zobrazit průvodce Hadi"},
+ reset:{en:"Reset progress",cz:"Smazat postup"},
+ resetAsk:{en:"Erase the results of all drives? Your settings stay as they are.",cz:"Smazat výsledky všech jízd? Nastavení zůstane."},
+ resetYes:{en:"Yes, erase",cz:"Ano, smazat"},
+ resetNo:{en:"No, keep them",cz:"Ne, nechat"},
+ resetDone:{en:"The results are erased.",cz:"Výsledky jsou smazané."},
+ noSave:{en:"This browser doesn't allow saving, so your results are forgotten when you close the page.",cz:"Tento prohlížeč nedovoluje ukládání, takže se výsledky po zavření stránky ztratí."},
+ version:{en:"Version",cz:"Verze"},
+ seen:{en:"Read",cz:"Přečteno"},
+ keys:{en:"Keyboard: 1 to 4 choose, Space goes on, Esc pauses.",cz:"Klávesy: 1 až 4 vybírají, mezerník pokračuje, Esc zastaví hru."}
+};
+
+const HADI={
+ hello:[{en:"Hi, I'm Hadi! I know these streets from above.",cz:"Ahoj, já jsem Hadi! Tyhle ulice znám shora."},
+  {en:"Hello again! The jacarandas are in bloom.",cz:"Zase ahoj! Jakarandy právě kvetou."},
+  {en:"Ready for a little drive? I'll keep an eye out.",cz:"Dáme si malou projížďku? Dávám pozor."}],
+ intro:[{en:"The bakkie drives by itself. You only make the choices.",cz:"Bakkie (pickup) jede samo. Ty jen vybíráš, co udělá."}],
+ good:[{en:"Lovely, just like that.",cz:"Krásně, přesně takhle."},
+  {en:"Smooth as a jacaranda petal.",cz:"Hladce jako lísteček jakarandy.",joke:1},
+  {en:"My worm and I are impressed.",cz:"Moje žížala i já tleskáme.",joke:1},
+  {en:"Yes! You're getting used to it.",cz:"Ano! Už si zvykáš."}],
+ oops:[{en:"No worries. That's what practice is for.",cz:"Nevadí. Od toho je trénink."},
+  {en:"It's fine. We'll try it again together.",cz:"To nic. Zkusíme to spolu znovu."},
+  {en:"Nothing lost. Have a quick look at this.",cz:"Nic se neděje. Mrkni na tohle."}],
+ end:[{en:"What a nice drive! I'd wave, but I need my wings.",cz:"To byla pěkná jízda! Zamávám ti křídlem.",joke:1},
+  {en:"Well driven! Same time tomorrow?",cz:"Pěkná jízda! Zítra zase?"}]
+};
+
+const RULES=[
+ {id:"keep-left",items:["LEFT-1"],status:"draft",source:"K53",
+  title:{en:"Keep left",cz:"Jezdi vlevo"},
+  rule:{en:"In South Africa you drive on the left side of the road. You sit on the right, so the middle of the road is on your side of the car.",
+        cz:"V Jižní Africe se jezdí po levé straně silnice. Sedíš vpravo, takže střed silnice je na tvé straně auta."},
+  czech:{en:"You drive on the right and sit on the left. Here everything is mirrored.",cz:"Jezdí se vpravo a sedí se vlevo. Tady je všechno zrcadlově obráceně."}},
+ {id:"no-centre-line",items:["LEFT-1"],status:"draft",source:"K53",
+  title:{en:"Streets with no centre line",cz:"Ulice bez střední čáry"},
+  rule:{en:"Many quiet streets have no line in the middle. Stay in the left half of the road anyway, even when nobody is coming.",
+        cz:"Mnoho klidných ulic nemá uprostřed čáru. I tak zůstaň v levé polovině silnice, i když nikdo nejede."},
+  czech:{en:"You keep to the right half of the road.",cz:"Držíš se v pravé polovině silnice."}},
+ {id:"pass-parked",items:["LEFT-1"],status:"draft",source:"K53",
+  title:{en:"Something is blocking your lane",cz:"Něco blokuje tvůj pruh"},
+  rule:{en:"To drive around it, you have to use the other side of the road. Oncoming cars go first. Wait until the road is clear, then go.",
+        cz:"Když chceš překážku objet, musíš do protisměru. Protijedoucí auta mají přednost. Počkej, až bude silnice volná, a pak jeď."}},
+ {id:"back-to-left",items:["LEFT-1"],status:"draft",source:"K53",
+  title:{en:"Move back to the left",cz:"Vrať se vlevo"},
+  rule:{en:"After you pass something, move back into the left lane as soon as there is room. This is easy to forget when you're used to driving on the right.",
+        cz:"Po objetí překážky se vrať do levého pruhu, jakmile je tam místo. Když máš zvyk jezdit vpravo, snadno se na to zapomene."},
+  czech:{en:"You move back to the right.",cz:"Vracíš se doprava."}}
+];
+
+const TIPS=[
+ {id:"right-hand-drive",item:"LEFT-5",stage:0,pic:"cabin",
+  title:{en:"The driver sits on the right",cz:"Řidič sedí vpravo"},
+  text:[{en:"The steering wheel is on the right side of the car, and the gear lever is at your left hand.",cz:"Volant je na pravé straně auta a řadicí páku máš po levé ruce."},
+   {en:"The pedals are in the same order as in Czechia: clutch, brake, accelerator.",cz:"Pedály jsou ve stejném pořadí jako v Česku: spojka, brzda, plyn."},
+   {en:"The indicator and wiper stalks may be swapped. If the wipers start when you want to indicate, you have found the difference.",cz:"Páčky blinkrů a stěračů mohou být prohozené. Když místo blinkru spustíš stěrače, je to tím."}]}
+];
+
+/* A drive is a list of steps for the self-driving car. Distances are in road units: the bakkie is 68 long, a lane is 48 wide.
+   lane: L = left, M = middle, R = right. "then" is what the car does after a choice. */
+const DRIVES=[
+ {id:"practice",stage:0,env:"moot",light:"day",season:"spring",rules:["keep-left","no-centre-line","pass-parked","back-to-left"],tips:["right-hand-drive"],
+  title:{en:"Practice drive",cz:"Zkušební jízda"},
+  text:{en:"A quiet street with jacarandas. Learn how the choices work.",cz:"Klidná ulice s jakarandami. Vyzkoušej si, jak fungují volby."},
+  deadEnd:true,noLine:[[-60,40],[790,1400]],parked:[{id:"van",kind:"van",x:-29,s:1760,hazard:true}],
+  steps:[
+   {do:"ask",point:"side"},
+   {do:"spawn",id:"red",kind:"red",lane:"R",ahead:620,v:85},
+   {do:"to",s:760},
+   {do:"spawn",id:"blue",kind:"blue",lane:"R",ahead:440,v:80},
+   {do:"go",dist:140},
+   {do:"ask",point:"noline"},
+   {do:"to",s:1300},
+   {do:"stopAt",s:1632},
+   {do:"ask",point:"van"},
+   {do:"go",dist:12},
+   {do:"ask",point:"return"},
+   {do:"to",s:2230},
+   {do:"stopAt",s:2380},
+   {do:"finish"}],
+  points:[
+   {id:"side",kind:"choice",
+    ask:{en:"You're leaving home. Which side of the road do you drive on?",cz:"Vyjíždíš z domova. Po které straně silnice pojedeš?"},
+    options:[
+     {id:"left",ok:true,rule:"keep-left",text:{en:"The left side",cz:"Po levé straně"},then:[{do:"drive",lane:"L",v:90},{do:"go",dist:150}]},
+     {id:"right",rule:"keep-left",text:{en:"The right side",cz:"Po pravé straně"},
+      result:{en:"You would drive straight towards the oncoming cars. This driver had to stop for you.",cz:"Takhle pojedeš přímo proti ostatním autům. Tento řidič kvůli tobě musel zastavit."},
+      then:[{do:"drive",lane:"R",v:90},{do:"spawn",id:"w",kind:"red",lane:"R",ahead:430,v:80},{do:"stuck"}]}]},
+   {id:"noline",kind:"choice",
+    ask:{en:"The line in the middle has ended, and a car is coming. Where do you drive?",cz:"Čára uprostřed skončila a proti tobě jede auto. Kudy pojedeš?"},
+    options:[
+     {id:"middle",rule:"no-centre-line",text:{en:"Down the middle",cz:"Prostředkem"},
+      result:{en:"There isn't enough room for both cars. The other driver had to stop.",cz:"Pro obě auta tu není dost místa. Druhý řidič musel zastavit."},
+      then:[{do:"drive",lane:"M",v:80},{do:"stuck"}]},
+     {id:"left",ok:true,rule:"no-centre-line",text:{en:"In the left half",cz:"V levé polovině"},then:[{do:"drive",lane:"L",v:100},{do:"passed",id:"blue"}]},
+     {id:"right",rule:"no-centre-line",text:{en:"In the right half",cz:"V pravé polovině"},
+      result:{en:"That is the side for oncoming cars. The other driver had to stop.",cz:"To je strana pro protijedoucí auta. Druhý řidič musel zastavit."},
+      then:[{do:"drive",lane:"R",v:80},{do:"stuck"}]}]},
+   {id:"van",kind:"timing",clear:590,behind:40,every:15,
+    traffic:[{at:0,ahead:330,kind:"white"},{at:0,ahead:470,kind:"green"},{at:15,ahead:760,kind:"red"},{at:16.6,ahead:760,kind:"blue"}],v:65,
+    ask:{en:"A delivery van is blocking your lane. Tap Go when it's safe to drive around it.",cz:"Dodávka blokuje tvůj pruh. Klepni na Jet, až ji půjde bezpečně objet."},
+    options:[
+     {id:"go",ok:true,rule:"pass-parked",text:{en:"Go",cz:"Jet"},then:[{do:"drive",lane:"R",v:115},{do:"to",s:1836}]},
+     {id:"early",rule:"pass-parked",text:{en:"Go too soon",cz:"Jet moc brzy"},
+      result:{en:"That was too soon. An oncoming car was still too close.",cz:"To bylo moc brzy. Protijedoucí auto bylo ještě příliš blízko."},
+      then:[{do:"drive",lane:"R",v:100},{do:"stuck"}]}]},
+   {id:"return",kind:"choice",
+    ask:{en:"You're past the van. Where do you drive now?",cz:"Dodávku máš za sebou. Kudy pojedeš teď?"},
+    options:[
+     {id:"stay",rule:"back-to-left",text:{en:"Stay on this side",cz:"Zůstanu na této straně"},
+      result:{en:"You're still on the side for oncoming cars. The next driver had to stop for you.",cz:"Pořád jsi na straně pro protijedoucí auta. Další řidič kvůli tobě musel zastavit."},
+      then:[{do:"drive",lane:"R",v:90},{do:"spawn",id:"w",kind:"blue",lane:"R",ahead:430,v:80},{do:"stuck"}]},
+     {id:"middle",rule:"back-to-left",text:{en:"Move to the middle",cz:"Přejedu doprostřed"},
+      result:{en:"In the middle you still block the oncoming cars. The next driver had to stop for you.",cz:"Uprostřed pořád překážíš protijedoucím autům. Další řidič kvůli tobě musel zastavit."},
+      then:[{do:"drive",lane:"M",v:90},{do:"spawn",id:"w",kind:"blue",lane:"R",ahead:430,v:80},{do:"stuck"}]},
+     {id:"left",ok:true,rule:"back-to-left",text:{en:"Move back to the left",cz:"Vrátím se vlevo"},then:[{do:"drive",lane:"L",v:110},{do:"go",dist:150}]}]}
+  ]}
+];
+const AREAS=[
+ {stage:1,title:{en:"The Moot suburb",cz:"Čtvrť Moot"}},
+ {stage:2,title:{en:"Mall roads",cz:"Silnice k nákupním centrům"}},
+ {stage:3,title:{en:"The N1 highway",cz:"Dálnice N1"}},
+ {stage:4,title:{en:"The road to Harties",cz:"Cesta do Harties"}}
+];
+const QUIZ=[]; /* starts in Stage 1 */
+
+/* Topic catalogue: [id, topic, stage, how]. S = driven, Q = quiz question, T = tip card. */
+const CATALOGUE=[
+ ["LEFT-1","Keep left","0","S"],
+ ["LEFT-2","Turning left","1","S"],
+ ["LEFT-3","Turning right","1","S"],
+ ["LEFT-4","Look right first","1","ST"],
+ ["LEFT-5","Right-hand-drive car","0","T"],
+ ["LEFT-6","U-turns","1","SQ"],
+ ["STOP-1","One-way and two-way stops","1","S"],
+ ["STOP-2","Three-way stop","1","S"],
+ ["STOP-3","Four-way stop","1","S"],
+ ["STOP-4","Four-way stop, same arrival","1","S"],
+ ["STOP-5","Where to stop","1","S"],
+ ["STOP-6","Stop without a sign","1","Q"],
+ ["STOP-7","Rolling stops","1","ST"],
+ ["STOP-8","Busy four-way stops","2","S"],
+ ["YIELD-1","Yield sign and yield line","1","S"],
+ ["YIELD-2","Left-turn slip lanes","2","S"],
+ ["YIELD-3","Intersections with no signs","1","S"],
+ ["YIELD-4","Zebra crossings","1","S"],
+ ["YIELD-5","Scholar patrols","1","S"],
+ ["YIELD-6","Emergency vehicles","2","SQ"],
+ ["YIELD-7","Armed response vehicles","2","Q"],
+ ["YIELD-8","Entering a road","1","S"],
+ ["CIRCLE-1","Large traffic circle","1","S"],
+ ["CIRCLE-2","Mini circle","1","S"],
+ ["CIRCLE-3","Multi-lane circle","2","S"],
+ ["CIRCLE-4","Rule-breakers at circles","1","T"],
+ ["ROBOT-1","Red, amber, green","1","S"],
+ ["ROBOT-2","Turning right on green","1","S"],
+ ["ROBOT-3","Arrows","2","S"],
+ ["ROBOT-4","Flashing red robot","2","SQ"],
+ ["ROBOT-5","No turning on red","1","SQ"],
+ ["ROBOT-6","Robot out","1","S"],
+ ["ROBOT-7","Pointsmen","2","SQ"],
+ ["ROBOT-8","Late red-runners","2","S"],
+ ["ROBOT-9","Yellow cross-hatch box","2","S"],
+ ["ROBOT-10","Pedestrian robots","2","S"],
+ ["ROBOT-11","People at robots","2","T"],
+ ["SPEED-1","Default limits","Gen","Q"],
+ ["SPEED-2","Posted and changing limits","1–3","S"],
+ ["SPEED-3","Speed humps","1","S"],
+ ["SPEED-4","Unmarked bumps","1","S"],
+ ["SPEED-5","Rumble strips","4","S"],
+ ["SPEED-6","Speed cameras","3","T"],
+ ["MARK-1","Broken white centre line","4","SQ"],
+ ["MARK-2","Barrier lines","4","SQ"],
+ ["MARK-3","Barrier line beside a broken line","4","Q"],
+ ["MARK-4","Yellow edge line","3","Q"],
+ ["MARK-5","Painted islands","2","Q"],
+ ["MARK-6","Lane arrows and turning lanes","2","S"],
+ ["MARK-7","Bus lanes","2","SQ"],
+ ["MARK-8","No stopping, no parking","1","Q"],
+ ["MARK-9","Crossings and lines","1","Q"],
+ ["SIGN-1","Sign families","Gen","Q"],
+ ["SIGN-2","Regulatory signs","1–2","Q"],
+ ["SIGN-3","Warning signs","1–4","Q"],
+ ["SIGN-4","Route and direction signs","3","Q"],
+ ["HWY-1","Joining","3","S"],
+ ["HWY-2","Keep left, pass right","3","S"],
+ ["HWY-3","Leaving","3","S"],
+ ["HWY-4","Following distance","3","S"],
+ ["HWY-5","Trucks","3","S"],
+ ["HWY-6","Tailgaters","3","S"],
+ ["HWY-7","Freeway shoulder","3","Q"],
+ ["HWY-8","Breakdown or crash","3","Q"],
+ ["HWY-9","Pedestrians on the freeway","3","S"],
+ ["RURAL-1","Shoulder courtesy","4","S"],
+ ["RURAL-2","Thank-you signals","4","ST"],
+ ["RURAL-3","Overtaking","4","S"],
+ ["RURAL-4","Dangerous overtakers","4","S"],
+ ["RURAL-5","Animals","4","S"],
+ ["RURAL-6","Potholes","4","S"],
+ ["RURAL-7","Stop/go roadworks","4","S"],
+ ["RURAL-8","Cyclists","4","S"],
+ ["RURAL-9","People at the roadside","4","S"],
+ ["RURAL-10","Level crossings","4","Q"],
+ ["RURAL-11","Hartbeespoort dam wall","4","S"],
+ ["LOCAL-1","Taxis stopping","2","S"],
+ ["LOCAL-2","Taxis moving","2","S"],
+ ["LOCAL-3","Taxi hand signs","2","T"],
+ ["LOCAL-4","Light signals","3","T"],
+ ["LOCAL-5","Hooting","2","T"],
+ ["LOCAL-6","Roadblocks","3","SQ"],
+ ["LOCAL-7","Pedestrians anywhere","2","S"],
+ ["PARK-1","Driving in a parking area","1","S"],
+ ["PARK-2","Car guards","1","T"],
+ ["PARK-3","Paying for parking","2","T"],
+ ["PARK-4","Street parking","1","Q"],
+ ["PARK-5","Special bays","1","SQ"],
+ ["PARK-6","Ticket and boom","2","S"],
+ ["PARK-7","Choosing a bay","1","S"],
+ ["PARK-8","Reversing out","1","S"],
+ ["SAFE-1","Smash-and-grab","1","T"],
+ ["SAFE-2","Space at robots","2","T"],
+ ["SAFE-3","Arriving at home","1","T"],
+ ["SAFE-4","Quiet robots at night","2","T"],
+ ["SAFE-5","Check it's locked","1","T"],
+ ["WX-1","Highveld thunderstorms","3","S"],
+ ["WX-2","Flooded roads","4","S"],
+ ["WX-3","Hail","3","T"],
+ ["WX-4","Sun glare","3","T"],
+ ["WX-5","Night driving","4","S"],
+ ["LAW-1","Your licence","Gen","Q"],
+ ["LAW-2","Alcohol","Gen","Q"],
+ ["LAW-3","Phone, belts, children","Gen","Q"],
+ ["LAW-4","Headlights by day","Gen","Q"],
+ ["LAW-5","After a crash","Gen","Q"],
+ ["LAW-6","Licence disc","Gen","Q"],
+ ["FUEL-1","Attendants","1","S"],
+ ["FUEL-2","Asking for fuel","1","SQ"],
+ ["FUEL-3","Paying and tipping","1","T"]
+];
+</script>
+<script id="logic">
+/* ===== LOGIC: plain functions with no screen or sound, so the tests can run them on their own. ===== */
+const LANE={L:-24,M:0,R:24},SIZE={me:[17,34],van:[18,38],taxi:[16,31],car:[15,25]},copy=o=>JSON.parse(JSON.stringify(o));
+const half=k=>SIZE[k]||SIZE.car;
+const near=(v,to,step)=>v<to?Math.min(to,v+step):Math.max(to,v-step);
+
+/* one step of the traffic. s = distance up the road, x = sideways (0 is the middle) */
+function stepSim(sim,dt){
+ const me=sim.me,[mw,mh]=SIZE.me;sim.t+=dt;
+ let vt=me.vt;me.blocked=false;
+ if(me.stopS!=null)vt=Math.min(vt,Math.sqrt(2*110*Math.max(0,me.stopS-me.s)));
+ for(const c of sim.cars){const [w,h]=half(c.kind),gap=c.s-me.s-mh-h;
+  if(gap>-mh&&Math.abs(c.x-me.x)<mw+w){const a=Math.sqrt(2*150*Math.max(0,gap-14));if(a<vt){vt=a;if(!c.parked)me.blocked=true}}}
+ const move=near(me.x,me.xt,Math.max(26,me.v*.62)*dt);
+ let side=0;
+ if(move!==me.x)for(const c of sim.cars){const [w,h]=half(c.kind);
+  if(!c.parked&&Math.abs(c.s-me.s)<mh+h+16&&Math.abs(c.x-move)<mw+w+3&&Math.abs(c.x-move)<Math.abs(c.x-me.x)){side=1;vt=0;me.blocked=true;hoot(sim,c)}}
+ me.v=near(me.v,vt,(vt<me.v?230:85)*dt);
+ const lat=side||me.v<1&&vt<1?0:(move-me.x)/dt;
+ me.x+=lat*dt;me.yaw=near(me.yaw,Math.atan2(lat,Math.max(me.v,70)),2.4*dt);me.s+=me.v*dt;
+ me.ind=Math.abs(me.xt-me.x)>5?Math.sign(me.xt-me.x):0;
+ for(const c of sim.cars){if(c.parked)continue;
+  const [w,h]=half(c.kind);let t=c.vt;c.forMe=false;
+  const g=c.s-me.s-mh-h;
+  if(g>-mh&&Math.abs(c.x-me.x)<mw+w){const a=Math.sqrt(2*75*Math.max(0,g-16));if(a<t){t=a;c.forMe=true}}
+  for(const o of sim.cars){if(o===c||o.parked||Math.abs(o.x-c.x)>20||o.s>=c.s)continue;const a=Math.sqrt(2*90*Math.max(0,c.s-o.s-h-half(o.kind)[1]-18));if(a<t)t=a}
+  c.v=near(c.v,t,(t<c.v?230:60)*dt);c.s-=c.v*dt;
+  if(c.forMe&&c.v<30)hoot(sim,c)}
+ sim.cars=sim.cars.filter(c=>c.parked||c.s>me.s-500);
+}
+function hoot(sim,c){if(c.hoot==null){c.hoot=sim.t;sim.ev.push("hoot")}}
+function spawn(sim,o,v){sim.cars.push({id:o.id||"c"+(sim.n=(sim.n||0)+1),kind:o.kind,x:LANE[o.lane||"R"],s:sim.me.s+o.ahead,v:o.v||v,vt:o.v||v})}
+
+/* phases: drive -> ask or timing -> show -> good or explain -> drive ... -> end */
+function newDrive(scn){
+ return{id:scn.id,phase:"drive",point:null,step:-1,sub:null,subStep:-1,base:null,ts:1,clock:0,sent:0,snap:null,pick:null,miss:0,asked:0,
+  sim:{t:0,ev:[],me:{s:0,x:0,xt:0,v:0,vt:0,yaw:0,ind:0,stopS:null,blocked:false},cars:(scn.parked||[]).map(p=>({...p,parked:true,v:0,vt:0}))}};
+}
+const pointOf=(scn,d)=>scn.points.find(p=>p.id===d.point);
+function tick(scn,d,dt){
+ const hold=d.phase==="ask"||d.phase==="good"||d.phase==="explain"||d.phase==="end";
+ d.ts+=((hold?0:1)-d.ts)*Math.min(1,dt*7);if(hold&&d.ts<.02)d.ts=0;if(!hold&&d.ts>.98)d.ts=1;
+ const h=dt*d.ts;if(h>0)stepSim(d.sim,h);
+ if(d.phase==="timing"){d.clock+=h;sendTraffic(pointOf(scn,d),d)}
+ if(d.phase==="drive"||d.phase==="show")runSteps(scn,d);
+}
+/* the first cars are there at once; the later ones come again and again until she goes */
+function sendTraffic(p,d){
+ const first=p.traffic.filter(c=>c.at===0),rest=p.traffic.filter(c=>c.at>0);
+ for(;;){let c,at;if(d.sent<first.length){c=first[d.sent];at=0}else{const n=d.sent-first.length;c=rest[n%rest.length];at=c.at+Math.floor(n/rest.length)*p.every}
+  if(d.clock<at)return;spawn(d.sim,c,p.v);d.sent++}
+}
+/* is it safe to pull out now? No oncoming car from just behind her up to "clear" ahead */
+function isSafe(p,sim){return!sim.cars.some(c=>!c.parked&&c.s-sim.me.s>-p.behind&&c.s-sim.me.s<p.clear)}
+function runSteps(scn,d){
+ for(let guard=0;guard<50;guard++){
+  const inSub=d.phase==="show",list=inSub?d.sub:scn.steps,i=inSub?d.subStep:d.step,me=d.sim.me;
+  if(i>=0&&i<list.length&&!stepDone(list[i],d))return;
+  const n=i+1;if(inSub)d.subStep=n;else d.step=n;
+  if(n>=list.length){if(inSub){const o=pickOf(scn,d);d.phase=o.ok?"good":"explain"}return}
+  const c=list[n];d.base={s:me.s,t:d.sim.t,still:0};
+  if(c.do==="spawn")spawn(d.sim,c);
+  if(c.do==="drive"){me.xt=LANE[c.lane];me.vt=c.v;me.stopS=null}
+  if(c.do==="to"||c.do==="go")me.vt=Math.max(me.vt,c.v||120);
+  if(c.do==="stopAt")me.stopS=c.s;
+  if(c.do==="finish"){d.phase="end";return}
+  if(c.do==="ask"){const p=scn.points.find(q=>q.id===c.point);d.point=p.id;d.pick=null;d.asked++;d.clock=0;d.sent=0;
+   if(p.kind==="timing"){d.phase="timing";sendTraffic(p,d)}else d.phase="ask";
+   d.snap=copy(d.sim);d.snapSent=d.sent;return}
+ }
+}
+function stepDone(c,d){
+ const me=d.sim.me,b=d.base;
+ switch(c.do){
+  case"go":return me.s>=b.s+c.dist;
+  case"to":return me.s>=c.s;
+  case"stopAt":return me.v<1.5&&me.s>c.s-6;
+  case"passed":{const k=d.sim.cars.find(x=>x.id===c.id);return!k||k.s<me.s-80}
+  case"stuck":if(me.v<3&&me.blocked){if(!b.still)b.still=d.sim.t;return d.sim.t-b.still>1}b.still=0;return d.sim.t-b.t>6;
+  case"ask":return true;
+  default:return true}
+}
+const pickOf=(scn,d)=>pointOf(scn,d).options.find(o=>o.id===d.pick);
+function choose(scn,d,id){
+ const p=pointOf(scn,d);
+ if(d.phase==="timing"){if(id!=="go")return false;id=isSafe(p,d.sim)?"go":"early"}else if(d.phase!=="ask")return false;
+ const o=p.options.find(o=>o.id===id);if(!o)return false;
+ d.pick=id;if(!o.ok)d.miss++;d.phase="show";d.sub=o.then;d.subStep=-1;return true;
+}
+function next(d){if(d.phase!=="good")return false;d.phase="drive";d.point=null;d.pick=null;return true}
+function retry(scn,d){if(d.phase!=="explain")return false;d.sim=copy(d.snap);d.sim.ev=[];d.clock=0;d.sent=d.snapSent;d.pick=null;d.ts=0;d.phase=pointOf(scn,d).kind==="timing"?"timing":"ask";return true}
+
+/* saved data: always goes through here, so old saves keep working */
+const SAVE_KEY="sads.progress.v1";
+const fresh=()=>({v:1,drives:{},quiz:{},tips:{},settings:{lang:null,explain:"compare",autoRead:false,sound:true,fx:70,bg:35,hadi:true,theme:"light",car:"golden-single"}});
+function loadSave(text){
+ const f=fresh();let o;try{o=JSON.parse(text)}catch(e){}
+ if(!o||typeof o!=="object")return f;
+ /* when the format changes: convert older versions here, one step at a time */
+ const s={...f.settings,...(o.settings||{})},num=(n,d)=>typeof n==="number"&&n>=0&&n<=100?n:d;
+ if(s.lang!=="en"&&s.lang!=="cz")s.lang=null;if(s.explain!=="sa")s.explain="compare";if(s.theme!=="dark")s.theme="light";s.fx=num(s.fx,70);s.bg=num(s.bg,35);
+ return{...f,...o,v:1,drives:o.drives||{},quiz:o.quiz||{},tips:o.tips||{},settings:s};
+}
+/* the best result stays */
+function record(save,id,miss){const now=miss?"miss":"clean",old=save.drives[id]&&save.drives[id].st;save.drives[id]={st:old==="clean"?"clean":now,n:((save.drives[id]||{}).n||0)+1};return save}
+
+/* checks on the content: returns a list of problems */
+function checkContent(C){
+ const bad=[],ids=l=>new Set(l.map(x=>x.id)),rules=ids(C.RULES),cat=new Map(C.CATALOGUE.map(c=>[c[0],c])),tips=ids(C.TIPS);
+ const walk=(o,path)=>{if(!o||typeof o!=="object")return;if("en"in o||"cz"in o){for(const l of["en","cz"])if(typeof o[l]!=="string"||!o[l].trim())bad.push(path+": no "+l+" text");return}for(const k in o)walk(o[k],path+"."+k)};
+ for(const k of["UI","HADI","RULES","TIPS","DRIVES","AREAS","QUIZ"])walk(C[k],k);
+ for(const r of C.RULES){for(const f of["title","rule"])if(!r[f])bad.push("rule "+r.id+": no "+f);if(!["draft","reviewed"].includes(r.status))bad.push("rule "+r.id+": status");if(!r.source)bad.push("rule "+r.id+": source");r.items.forEach(i=>cat.has(i)||bad.push("rule "+r.id+": unknown item "+i))}
+ for(const t of C.TIPS)if(!cat.has(t.item))bad.push("tip "+t.id+": unknown item");
+ for(const s of C.DRIVES){
+  const pts=ids(s.points);s.rules.forEach(r=>rules.has(r)||bad.push(s.id+": unknown rule "+r));(s.tips||[]).forEach(t=>tips.has(t)||bad.push(s.id+": unknown tip "+t));
+  s.steps.forEach(c=>c.do==="ask"&&!pts.has(c.point)&&bad.push(s.id+": unknown point "+c.point));
+  for(const p of s.points){const w=s.id+"/"+p.id;if(!s.steps.some(c=>c.point===p.id))bad.push(w+": never asked");
+   if(p.options.filter(o=>o.ok).length!==1)bad.push(w+": needs exactly one right choice");
+   for(const o of p.options){if(!rules.has(o.rule))bad.push(w+"/"+o.id+": unknown rule");else if(!s.rules.includes(o.rule))bad.push(w+"/"+o.id+": rule not listed for the drive");if(!o.ok&&!o.result)bad.push(w+"/"+o.id+": no result text")}}}
+ for(const q of C.QUIZ)if(!rules.has(q.rule))bad.push("quiz "+q.id+": unknown rule");
+ for(const c of coverage(C))if(c.due&&c.missing.length)bad.push("catalogue "+c.id+": not taught yet as "+c.missing.join(", "));
+ return bad;
+}
+function coverage(C){
+ const rule=new Map(C.RULES.map(r=>[r.id,r])),S={},Q={},T={};
+ C.DRIVES.forEach(s=>s.points.forEach(p=>p.options.forEach(o=>((rule.get(o.rule)||{}).items||[]).forEach(i=>(S[i]=S[i]||new Set).add(s.id)))));
+ C.QUIZ.forEach(q=>(Q[q.item]=Q[q.item]||new Set).add(q.id));C.TIPS.forEach(t=>(T[t.item]=T[t.item]||new Set).add(t.id));
+ return C.CATALOGUE.map(([id,topic,stage,how])=>{const by={S:[...S[id]||[]],Q:[...Q[id]||[]],T:[...T[id]||[]]};return{id,topic,stage,how,by,missing:how.split("").filter(h=>!by[h].length),due:stage==="Gen"?C.VERSION.stage>=1:parseInt(stage)<=C.VERSION.stage}});
+}
+</script>
+<script id="game">
+{
+let save;
+/* ===== ART: everything is drawn in code ===== */
+const LIGHT={
+ day:{grass:"#a9d977",tuft:"#95cb63",pave:"#efe6d6",road:"#6d7280",line:"#ffffff",wall:"#e3d3b8",brick:"#d9785a",sh:[5,7],car:[4,6],n:1,a:.18},
+ gold:{grass:"#c3cf6a",tuft:"#b2bf57",pave:"#f3dcb4",road:"#74707f",line:"#fff8e6",wall:"#ecd0a0",brick:"#d98058",sh:[26,13],car:[16,9],n:9,a:.2}};
+const JAC=["#9b72d6","#b48dea","#cdb0f5"],GREEN=["#5fae57","#7cc56d","#9bd889"],ROOF=["#c9503f","#4d9a93","#8b93a5","#d98a3d"];
+const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const R=(x,y,w,h,r,f,e="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`;
+const O=(x,y,r,f,e="")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
+const shade=(L,d,off=L.sh)=>{let o="";for(let i=1;i<=L.n;i++)o+=`<g transform="translate(${off[0]*i/L.n} ${off[1]*i/L.n})">${d}</g>`;return`<g opacity="${L.a}">${o}</g>`};
+const SH="#2a1b3a";
+const house=(L,w,h,roof,wall)=>{const x=-w/2,y=-h,wy=y+h*.62,wh=h*.38;
+ let o=shade(L,R(x,y+h*.2,w,h*.8,3,SH))+R(x+4,wy,w-8,wh,2,wall);
+ if(wall===L.brick)for(let r=0;r<4;r++)for(let c=0;c<w/14;c++){const b=x+7+c*13+(r%2)*6;if(b<x+w-13)o+=`<path d="M${b} ${wy+7+r*7}h6" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>`}
+ o+=R(x+w*.43,wy+wh*.3,w*.16,wh*.7,2,"#6b4a3a")+R(x+w*.15,wy+wh*.32,w*.17,wh*.36,2,"#d8f1fb")+R(x+w*.7,wy+wh*.32,w*.17,wh*.36,2,"#d8f1fb")+`<path d="M${x-3} ${wy+3}L${x+w*.14} ${y}H${x+w*.86}L${x+w+3} ${wy+3}Z" fill="${roof}"/>`;
+ for(let i=1;i<8;i++){const t=i/8;o+=`<path d="M${x+w*.14+w*.72*t} ${y+3}L${x-3+(w+6)*t} ${wy}" stroke="#fff" stroke-opacity=".2" stroke-width="1.6"/>`}
+ return o};
+const tree=(L,r,c)=>{const b=[[0,-r*.75,.62],[-r*.6,-r*.45,.55],[r*.6,-r*.45,.55],[-r*.35,-r*1.1,.5],[r*.35,-r*1.1,.5]];
+ let o=shade(L,`<ellipse cx="0" cy="${-r*.2}" rx="${r*.95}" ry="${r*.6}" fill="${SH}"/>`)+R(-4,-r*.4,8,r*.55,3,"#7a5641");
+ b.forEach(([a,d,k])=>o+=O(a,d,r*k,c[0]));b.forEach(([a,d,k])=>o+=O(a-r*.1,d-r*.13,r*k*.58,c[1]));
+ return o+O(-r*.35,-r*1.15,r*.2,c[2])+O(r*.18,-r*.95,r*.24,c[2])+O(-r*.62,-r*.6,r*.16,c[2])};
+const bakkie=()=>{const G="#e8a917",Y="#ffd15c",S="#c4850c",W="#2d4660";let o="";
+ [[-19,-25],[13,-25],[-19,13],[13,13]].forEach(([x,y])=>o+=R(x,y,6,13,3,"#2f2f3a"));
+ o+=R(-22,-14,6,5,2.2,S)+R(16,-14,6,5,2.2,S)+R(-17,-34,34,68,8.5,S)+R(-17,-34,34,66,8.5,G)+R(-12.5,-31,25,15,6,Y)+`<path d="M-5 -29v11M5 -29v11" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/><path d="M-13.5 -14.5Q0 -18.5 13.5 -14.5L11.5 -6H-11.5Z" fill="${W}"/><path d="M-9 -14.3L-5.5 -7.5" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>`;
+ o+=R(-12,-6.5,24,13,4,Y)+R(-9,-4.5,18,3,1.5,"#fff",'fill-opacity=".55"')+R(-10.5,7,21,3.4,1.6,W)+R(-13,11.5,26,18,2.5,"#6a5330");
+ for(let x=-9;x<=9;x+=4.5)o+=`<path d="M${x} 13.5v13.5" stroke="#7f6740" stroke-width="1.4" stroke-linecap="round"/>`;
+ o+=R(-10.5,14.5,10,7.5,1.8,"#4aa3d8")+R(-10.5,14.5,10,2.6,1.3,"#fff")+O(6,20.5,4.6,"#3f4048")+O(6,20.5,2.9,"#e4683a");
+ return o+O(-11.5,-31,3,"#fff8d4")+O(11.5,-31,3,"#fff8d4")+R(-5.5,-34.5,11,2.6,1.3,"#5a4a3a")+R(-14.5,29.5,6.5,3,1.4,"#e2453c")+R(8,29.5,6.5,3,1.4,"#e2453c")};
+const carArt=(f,w=30,h=50,long)=>{const X=-w/2,Y=-h/2;let o="";
+ [[X-2,Y+8],[X+w-4,Y+8],[X-2,Y+h-18],[X+w-4,Y+h-18]].forEach(([p,q])=>o+=R(p,q,6,11,3,"#2f2f3a"));
+ o+=R(X,Y,w,h,long?7:12,f)+R(X+4,Y+(long?8:11),w-8,10,4,"#314a63");
+ o+=long?R(X+3.5,Y+21,w-7,h-27,4,"#fff",'fill-opacity=".45"')+`<path d="M0 ${Y+24}V${Y+h-9}" stroke="${SH}" stroke-opacity=".14" stroke-width="1.6"/>`:R(X+5,Y+h-11,w-10,5,2.5,"#314a63")+R(X+4,Y+22,w-8,15,5,"#fff",'fill-opacity=".32"');
+ return o+O(X+6,Y+3.5,3,"#fff6c8")+O(X+w-6,Y+3.5,3,"#fff6c8")+R(X+3,Y+h-4,6,3,1.5,"#e2453c")+R(X+w-9,Y+h-4,6,3,1.5,"#e2453c")};
+const lawnBird=()=>`<ellipse cx="0" cy="-6" rx="10" ry="6.5" fill="#7c776c"/><path d="M-2 -9q6 -2 9 3" stroke="#4f8f7c" stroke-width="2.6" fill="none"/><circle cx="-9" cy="-13" r="4" fill="#8b8578"/><path d="M-12 -13q-8 1 -10 9" stroke="#3b3432" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-2 0v6M3 0v6" stroke="#8a4b3a" stroke-width="1.8"/>`;
+const bushArt=()=>[[-14,0],[-2,-5],[11,0],[4,3],[-8,4]].map(([x,y],i)=>O(x,y-6,7,GREEN[0])+O(x-1,y-8,4.2,i%2?"#f0529c":"#e2408b")).join("");
+const petalArt=n=>{const r=rnd(n*97+5);let o="";for(let i=0;i<34;i++){const x=(r()*90-45).toFixed(1),y=(r()*90-45).toFixed(1);o+=`<ellipse cx="${x}" cy="${y}" rx="2.7" ry="1.7" fill="#c5a3f0" transform="rotate(${(r()*180)|0} ${x} ${y})"/>`}return o};
+const tuftArt=c=>{const r=rnd(9);let o="";for(let i=0;i<26;i++)o+=`<path d="M${(r()*230+5)|0} ${(r()*225+10)|0}l2 -5l2 5" stroke="${c}" stroke-width="2" fill="none"/>`;return o};
+let hid=0;
+const hadiArt=mood=>{const id="hg"+hid++,B="#9c8d80",Bd="#7d6f65",Bl="#c4b7a8",K="#3a3340";
+ let o=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#7f746b"/><stop offset=".38" stop-color="#3fae8c"/><stop offset=".68" stop-color="#6f7fd0"/><stop offset="1" stop-color="#a264cf"/></linearGradient></defs>`;
+ [[80,0],[104,3]].forEach(([x,d])=>{const y=186-d;o+=`<path d="M${x} 146V${y}M${x-9} ${y+1}L${x} ${y-3}L${x+13} ${y+1}M${x} ${y-3}L${x+5} ${y+4}" stroke="#a0463c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`});
+ o+=`<path d="M48 100C28 98 12 104 5 116C16 130 34 138 54 138Z" fill="${Bd}"/><path d="M12 116C24 113 36 114 48 119" stroke="${B}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M34 118C34 88 62 76 92 78C122 80 142 96 142 120C142 148 118 164 88 164C56 164 34 148 34 118Z" fill="${B}"/><path d="M62 154C86 164 122 156 136 134C132 152 114 164 88 164C78 164 69 160 62 154Z" fill="${Bl}"/><path d="M120 108L132 58" stroke="${B}" stroke-width="42" stroke-linecap="round"/>`;
+ const lift={hello:68,happy:40,oops:-8}[mood]||0,open={happy:1,hello:1,oops:.55}[mood]||0,tilt={oops:7,happy:-7}[mood]||0;
+ o+=`<g transform="rotate(${lift} 112 108)"><path d="M116 104C102 90 68 90 48 106C40 114 34 126 32 136C58 146 100 142 116 122C120 116 120 110 116 104Z" fill="${Bd}"/><path d="M114 105C102 95 78 95 62 104C70 116 96 122 115 116Z" fill="url(#${id})"/><path d="M46 124C62 130 84 131 102 126M42 133C58 138 74 138 88 135" stroke="${B}" stroke-width="3" fill="none" stroke-linecap="round"/></g><g transform="rotate(${tilt} 132 70)">`;
+ if(open)o+=`<g transform="rotate(${15*open} 152 60)"><path d="M150 59C170 61 183 72 188 93C178 80 166 73 149 70Z" fill="#59505f"/></g><path d="M148 57L166 62L150 68Z" fill="#d9656a"/>`;
+ o+=`<g transform="rotate(${-8*open} 152 56)"><path d="M150 44C176 42 194 58 198 92C186 74 172 66 150 66Z" fill="${K}"/><path d="M153 46.5C169 46 182 53 189 65" stroke="#d2463b" stroke-width="5" fill="none" stroke-linecap="round"/></g>${O(132,54,28,B)}<path d="M110 37C117 27 134 23 146 31C136 30 122 34 114 44Z" fill="${Bl}" opacity=".7"/><path d="M156 65.5C144 69.5 131 70 119 68" stroke="#fdf6ea" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+ const st=(c,w)=>`stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"`;
+ if(mood==="happy")o+=`<path d="M127 53Q137 41 147 53" ${st(K,5)}/>${O(121,62,5,"#ef9a8f",'opacity=".75"')}`;
+ else if(mood==="wink")o+=`<path d="M127 51Q137 57 147 50" ${st(K,5)}/><path d="M126 36Q136 31 146 37" ${st(Bd,4)}/>`;
+ else{const [x,y]=mood==="oops"?[138,54]:[140,50.5];o+=O(137,50,11.5,"#fff")+O(x,y,6.6,K)+O(x+2.2,y-2.6,2.2,"#fff");
+  if(mood==="oops")o+=`<path d="M126 40Q134 33 146 33" ${st(Bd,4.5)}/><path d="M108 34q-7 10 0 13q7 -3 0 -13" fill="#6cc0ea"/>`}
+ o+="</g>";if(mood==="happy")o+=`<path d="M176 22v-12M190 30l9 -8M92 38l-9 -8" ${st("#ffc845",5)}/>`;
+ return`<svg viewBox="-2 -6 212 200" aria-hidden="true">${o}</svg>`};
+const PICS={cabin:()=>`<svg viewBox="0 0 360 190" aria-hidden="true">${R(0,0,360,190,0,"#bfe4f5")}<path d="M0 96L150 60H210L360 96V120H0Z" fill="#a9d977"/><path d="M160 62H200L268 120H60Z" fill="#6d7280"/><path d="M181 64V118" stroke="#fff" stroke-width="4" stroke-dasharray="9 7"/>${R(0,0,16,130,0,"#3b3340")}${R(344,0,16,130,0,"#3b3340")}<path d="M0 116Q180 94 360 116V190H0Z" fill="#3b3340"/>${R(150,122,60,30,8,"#574b5e")}${R(157,129,46,16,4,"#9fd0e6")}<path d="M180 186L172 160" stroke="#c9ccd4" stroke-width="6" stroke-linecap="round"/>${O(171,157,9,"#1f1a24")}<g fill="none" stroke="#17131b"><circle cx="268" cy="146" r="37" stroke-width="10"/><path d="M233 146H303M268 146V182" stroke-width="8"/></g>${O(268,146,10,"#17131b")}<path d="M222 132L206 126M314 132L330 126" stroke="#c9ccd4" stroke-width="6" stroke-linecap="round"/><path d="M58 190V168Q58 152 74 152H104Q120 152 120 168V190Z" fill="#7a52bd" opacity=".55"/></svg>`};
+const ICON={
+ moon:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5A9 9 0 1 0 20.5 14.5z"/></svg>`,
+ sun:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>`,
+ on:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9q2 3 0 6M18.5 6.5q4 5.500 0 11"/></svg>`,
+ off:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/></svg>`,
+ pause:`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"><path d="M8.500 6v12M15.500 6v12"/></svg>`,
+ yes:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#4d9a3f"/><path d="M7 12.500l3.500 3.500L17 9" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ oops:`<svg viewBox="0 0 24 24"><path d="M12 1.500L23.500 22H.5z" fill="#ffc42e"/><path d="M12 9v6M12 18.600v.2" stroke="#2b2f45" stroke-width="2.600" stroke-linecap="round"/></svg>`,
+ none:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500" fill="none" stroke="#7a7f97" stroke-width="2.500" stroke-dasharray="4 3.500"/></svg>`};
+
+/* sprites: each drawing is turned into a picture once, then copied to the road every frame */
+const VEH={me:()=>bakkie(),red:()=>carArt("#d9534a"),blue:()=>carArt("#3fa7e0"),white:()=>carArt("#f4f5f7"),green:()=>carArt("#4fa37a"),van:()=>carArt("#f3f0ea",36,76,1)};
+const SPR={
+ h0:[L=>house(L,92,92,ROOF[0],L.brick),-52,-98,140,122],h1:[L=>house(L,88,86,ROOF[1],"#fff1dc"),-52,-92,140,116],h2:[L=>house(L,84,80,ROOF[2],L.brick),-52,-86,140,110],h3:[L=>house(L,92,90,ROOF[3],"#fff1dc"),-52,-96,140,120],
+ jac:[L=>tree(L,30,JAC),-38,-52,104,72],jacBig:[L=>tree(L,37,JAC),-46,-64,120,88],green:[L=>tree(L,28,GREEN),-36,-48,100,68],
+ bird:[()=>lawnBird(),-26,-20,40,30],bush:[()=>bushArt(),-24,-22,48,28],p0:[()=>petalArt(1),-48,-48,96,96],p1:[()=>petalArt(2),-48,-48,96,96],tuft:[L=>tuftArt(L.tuft),0,0,240,240]};
+for(const k in VEH){SPR["v_"+k]=[VEH[k],-26,-44,52,88];const [w,h]=SIZE[k]||SIZE.car;SPR["s_"+k]=[L=>shade(L,R(-w,-h,w*2,h*2,9,SH),L.car),-26,-44,72,108]}
+let sprites={},spriteKey="";
+function loadSprites(light,res){
+ const key=light+res;if(key===spriteKey)return;spriteKey=key;const made={};
+ for(const k in SPR){const [f,x,y,w,h]=SPR[k],im=new Image(),W=Math.ceil(w*res),H=Math.ceil(h*res);
+  im.onload=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;c.getContext("2d").drawImage(im,0,0,W,H);made[k]={c,x,y,w,h};if(spriteKey===key)sprites[k]=made[k]};
+  im.src="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${x} ${y} ${w} ${h}">${f(LIGHT[light])}</svg>`)}
+}
+
+/* the street is made block by block from a fixed recipe, so it always looks the same */
+const BLOCK=180,blocks={};
+function block(i){
+ if(blocks[i])return blocks[i];
+ const flat=[],tall=[],s0=i*BLOCK;let h=Math.imul(i+977,2654435761);
+ const r=()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ for(const d of[-1,1]){
+  const style=(r()*3)|0,gate=s0+18+((r()*3)|0)*8,put=(k,x,s,far)=>(k[0]==="p"||k==="bush"?flat:tall).push({k,x:d*x,s,far});
+  flat.push({wall:style,x:d*66,a:s0,b:gate},{drive:1,x:d,s:gate,h:28},{wall:style,x:d*66,a:gate+28,b:s0+BLOCK});
+  put("h"+((r()*4)|0),152+r()*8,s0+50+r()*34);
+  if(r()<.78){const q=s0+116+r()*48;put(r()<.4?"jacBig":"jac",94,q);put("p0",64,q);if(r()<.7)put("p1",14+r()*20,q-20+r()*40)}else put("green",92,s0+126+r()*36);
+  if(r()<.6)put("bush",86,s0+72+r()*30);
+  if(r()<.35)put("bird",84+r()*24,s0+2+r()*10);
+  put(r()<.25?"jac":"green",204+r()*16,s0+4+r()*80);if(r()<.4)put("bush",112+r()*60,s0+24+r()*14);
+  for(let c=0;c<3;c++){const X=270+c*122;put("h"+((r()*4)|0),X+r()*14,s0+30+r()*76);if(r()<.8)put(r()<.45?"jacBig":"green",X+52+r()*14,s0+100+r()*70)}
+ }
+ tall.sort((a,b)=>b.s-a.s);return blocks[i]={flat,tall};
+}
+
+/* draws one picture of the road. view: {x,y = where her car sits on the screen, z = scale, w,h} */
+function drawRoad(g,v,sim,world,light,time,dpr,dark){
+ const L=LIGHT[light],me=sim.me,cam=me.s,z=v.z,top=cam+v.y/z+10,bot=cam-(v.h-v.y)/z-10,hw=v.w/2/z+70;
+ g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=L.grass;g.fillRect(0,0,v.w,v.h);
+ g.setTransform(z*dpr,0,0,z*dpr,v.x*dpr,(v.y+cam*z)*dpr);          /* from here: x sideways, -s upwards */
+ const spr=(k,x,s,a)=>{const p=sprites[k];if(!p)return;if(a){g.save();g.translate(x,-s);g.rotate(a);g.drawImage(p.c,p.x,p.y,p.w,p.h);g.restore()}else g.drawImage(p.c,x+p.x,-s+p.y,p.w,p.h)};
+ for(let s=Math.floor(bot/240)*240;s<top+240;s+=240)for(let x=-Math.ceil(hw/240)*240;x<hw;x+=240)spr("tuft",x,s);
+ const from=world.deadEnd?Math.max(bot,-52):bot,rect=(x,a,w,b,c)=>{if(b>a){g.fillStyle=c;g.fillRect(x,-b,w,b-a)}};
+ rect(-60,world.deadEnd?Math.max(bot,-64):bot,120,top,L.pave);rect(-48,from,96,top,L.road);
+ const i0=Math.floor(bot/BLOCK)-1,i1=Math.floor(top/BLOCK)+1,lo=world.deadEnd?0:-1e9;
+ const each=(key,f)=>{for(let i=i1;i>=i0;i--)if(i>=lo)for(const o of block(i)[key])if(o.x==null||Math.abs(o.x)<hw)f(o)};
+ each("flat",o=>{
+  if(o.drive){g.fillStyle=L.pave;g.fillRect(o.x<0?-112:48,-o.s-o.h,64,o.h);return}
+  if(o.wall!=null){const h=o.b-o.a;g.fillStyle="rgba(42,27,58,"+L.a+")";g.fillRect(o.x-3+(light==="gold"?9:3),-o.b+4,6,h);
+   if(o.wall===2){g.strokeStyle="#fff";g.lineWidth=2.2;g.beginPath();g.moveTo(o.x,-o.a);g.lineTo(o.x,-o.b);g.stroke();g.fillStyle="#fff";for(let s=o.a+3;s<o.b;s+=8)g.fillRect(o.x-3.5,-s-1.5,7,3)}
+   else{g.fillStyle=o.wall?L.brick:L.wall;g.fillRect(o.x-3.5,-o.b,7,h);g.fillStyle="rgba(255,255,255,.35)";g.fillRect(o.x-3.5,-o.b,2.5,h)}return}
+  spr(o.k,o.x,o.s)});
+ g.fillStyle=L.line;let home=[];
+ for(let s=Math.floor(from/27)*27;s<top;s+=27){const m=s+7;if(m<from+8||(world.noLine||[]).some(([a,b])=>m>a&&m<b))continue;g.fillRect(-1.7,-s-15,3.4,15)}
+ if(world.deadEnd&&bot<-40){g.fillStyle=L.brick;for(const d of[-1,1])g.fillRect(d<0?-Math.min(hw,190):30,60,Math.min(hw,190)-30,8);g.fillStyle=L.pave;g.fillRect(-26,52,52,Math.max(0,-bot-52));g.fillStyle="#fff";g.fillRect(-32,54,7,20);g.fillRect(25,54,7,20);home=[["bush",48,-92],["bird",74,-116],["jacBig",-86,-124],["green",112,-150],["jac",170,-204],["h0",-120,-226]]}
+ const blink=time%.8<.42,all=[...sim.cars.map(c=>({c,k:c.kind,x:c.x,s:c.s,a:c.parked?0:Math.PI})),{k:"me",x:me.x,s:me.s,a:me.yaw}];
+ for(const o of all)if(o.s<top+60&&o.s>bot-60){
+  spr("s_"+o.k,o.x,o.s);spr("v_"+o.k,o.x,o.s,o.a);
+  const lamp=(sx,sy)=>{const [w,h]=SIZE[o.k]||SIZE.car;g.save();g.translate(o.x,-o.s);g.rotate(o.a);g.fillStyle="#ff9d1c";g.beginPath();g.arc(sx*(w-1),sy*(h-4),4.2,0,7);g.fill();g.restore()};
+  if(blink&&o.c&&o.c.hazard)for(const a of[-1,1])for(const b of[-1,1])lamp(a,b);
+  if(blink&&!o.c&&me.ind){lamp(me.ind,-1);lamp(me.ind,1)}
+  if(o.c&&o.c.hoot!=null&&sim.t-o.c.hoot<1.6){g.strokeStyle="#fff";g.lineWidth=3;g.lineCap="round";for(let k=0;k<3;k++){g.beginPath();g.arc(o.x,-o.s+22,18+k*9,.62,Math.PI-.62);g.stroke()}g.lineCap="butt"}}
+ each("tall",o=>spr(o.k,o.x,o.s));for(const [k,x,s] of home)spr(k,x,s);
+ g.setTransform(dpr,0,0,dpr,0,0);
+ if(light==="gold"){const q=g.createLinearGradient(0,0,v.w,v.h);q.addColorStop(0,"rgba(255,211,107,.26)");q.addColorStop(.55,"rgba(255,157,92,.1)");q.addColorStop(1,"rgba(92,43,134,.18)");g.fillStyle=q;g.fillRect(0,0,v.w,v.h)}
+ if(dark){g.fillStyle="rgba(28,20,58,.26)";g.fillRect(0,0,v.w,v.h)}
+ if(world.petals)for(let i=0;i<9;i++){const p=(time*(.035+i*.004)+i*.37)%1,x=((i*.137+.06+Math.sin(time*.7+i*2)*.03)%1)*v.w,y=p*(v.h+30)-15;g.save();g.translate(x,y);g.rotate(time*1.3+i);g.fillStyle="#cdb0f5";g.beginPath();g.ellipse(0,0,4.2,2.5,0,0,7);g.fill();g.restore()}
+}
+
+/* hadeda call, made entirely in code. Each syllable is a list of points:
+   [seconds, pitch Hz, level dB, honk centre Hz, roughness 0-1] */
+const HAA=[[0,410,-30,1250,1],[.03,428,-9,1300,.5],[.09,437,-3,1330,.1],[.2,433,-3,1330,.06],[.3,418,-2,1330,.1],[.4,404,-7,1310,.25],[.47,398,-15,1290,.4],[.52,392,-34,1250,.8]],
+ DEE=[[0,405,-30,1300,1],[.03,440,-13,1360,1],[.055,484,-6,1450,.7],[.08,501,0,1490,.12],[.13,503,0,1500,.06],[.18,488,-4,1470,.12],[.22,470,-9,1420,.7],[.28,456,-16,1390,.7],[.33,448,-34,1360,.9]],
+ DAAH=[[0,462,-26,1400,.9],[.03,455,-9,1380,.35],[.12,446,-8,1350,.1],[.22,434,-13,1330,.12],[.34,414,-16,1300,.2],[.46,392,-14,1260,.25],[.58,376,-15,1260,.3],[.68,345,-18,1290,.35],[.76,318,-32,1280,.8]],
+ HA=[[0,470,-30,1400,1],[.04,490,-6,1470,.45],[.13,506,-1,1500,.07],[.22,498,-1,1480,.06],[.3,484,-5,1440,.2],[.36,470,-13,1400,.6],[.42,462,-34,1380,.9]],
+ DA=[[0,452,-26,1380,.9],[.03,444,-7,1340,.35],[.12,434,-6,1310,.12],[.2,408,-10,1300,.25],[.29,358,-13,1360,.3],[.38,336,-30,1330,.8]];
+const CALLS={short:[[0,HAA,0],[.35,DEE,0],[.53,DAAH,0]],
+ row:[[0,HA,0],[.31,DEE,0],[.52,DA,-1],[1.08,HAA,-4],[1.86,HAA,-1],[2.21,DEE,0],[2.39,DAAH,0]]};
+const hadedaWave=(name,sr)=>{
+ const R=()=>Math.random()*2-1,call=CALLS[name],T=1+R()*.025,P=1+R()*.02,len=call.reduce((m,[at,s])=>Math.max(m,at+s[s.length-1][0]),0)*T+.9,n=Math.ceil(len*sr),dry=new Float32Array(n);
+ call.forEach(([at,pts,db])=>{
+  const s0=Math.floor((at+R()*.008)*T*sr),end=pts[pts.length-1][0],N=Math.floor(end*T*sr),p=P*(1+R()*.008);
+  let ph=0,j=0,jit=0,shi=0,b1=0,b2=0,c1=0,c2=0,xp=0;
+  for(let i=0;i<N;i++){
+   const t=i/sr/T;while(j<pts.length-2&&t>pts[j+1][0])j++;
+   const a=pts[j],b=pts[j+1],u=(t-a[0])/(b[0]-a[0]),e=u*u*(3-2*u),mix=k=>a[k]+(b[k]-a[k])*e,ro=mix(4),F=mix(3)+45;
+   jit+=(R()-jit)*.012;shi+=(R()-shi)*.02;               /* slow random wobble in pitch and loudness */
+   const f=mix(1)*p*(1+jit*(.05+.32*ro));ph+=f/sr;if(ph>1e4)ph-=1e4;
+   let y=0;
+   for(let k=1;k<=20;k++){const h=k*f;if(h>8500)break;
+    const g=(c,w)=>{const d=(h-c)/w;return Math.exp(-d*d)};
+    const amp=g(F,330)+.26*g(2170,170)+.24*g(3950,480)+.09*g(5500,700)+.045*(h<3400?1:h<7000?.7:.4);
+    y+=amp*Math.cos(2*Math.PI*k*ph+k*k*.35)}
+   y*=1+ro*.35*Math.cos(Math.PI*ph)+shi*(1.2+4*ro);     /* half-pitch rasp and flutter */
+   /* breath: noise shaped by the same honk band, plus a wide hiss */
+   const w=2*Math.PI*F/sr,r=.965,x0=R(),x=x0-xp;xp=x0;const v=x+2*r*Math.cos(w)*b1-r*r*b2;b2=b1;b1=v;
+   const w2=2*Math.PI*3900/sr,q=.9,z=x+2*q*Math.cos(w2)*c1-q*q*c2;c2=c1;c1=z;
+   y+=(v*.055+z*.04)*(.06+1.15*ro);
+   if(s0+i>=0&&s0+i<n)dry[s0+i]+=y*Math.pow(10,(mix(2)+db)/20);
+  }});
+ /* outdoors: soft echoes off walls and trees, darker than the call itself */
+ const out=Float32Array.from(dry),low=new Float32Array(n);let l=0;for(let i=0;i<n;i++){l+=(dry[i]-l)*.35;low[i]=l}
+ for(let e=0;e<46;e++){const d=.018+Math.pow(Math.random(),1.5)*.6,D=Math.floor(d*sr),g=.075*Math.exp(-d*6.5)*(R()<0?-1:1);for(let i=D;i<n;i++)out[i]+=low[i-D]*g}
+ let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(out[i]));for(let i=0;i<n;i++)out[i]*=.8/m;
+ return out};
+
+/* ===== SOUND: everything is made in code ===== */
+const SND=(()=>{
+ let ac,all,fx,bg,out,eng,nb,timer,birds=0,far=0,talking=false,place=null;const set=()=>save.settings,pool={};
+ const now=()=>ac.currentTime;
+ const level=()=>{if(!ac)return;const k=talking?.2:1,t=now();all.gain.setTargetAtTime(set().sound?1:0,t,.02);fx.gain.setTargetAtTime(set().fx/100*k,t,.05);bg.gain.setTargetAtTime(set().bg/100*k,t,.1)};
+ const env=(t,a,d,p)=>{const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(p,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);g.connect(out);return g};
+ const tone=(f,at,d,p=.25,type="sine",f2,a=.006)=>{const t=now()+at,o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);o.connect(env(t,a,d,p));o.start(t);o.stop(t+a+d+.05)};
+ const hiss=()=>{if(!nb){nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const c=nb.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}const s=ac.createBufferSource();s.buffer=nb;s.loop=true;return s};
+ const noise=(at,d,p,type,f,q=1,a=.01)=>{const t=now()+at,s=hiss(),b=ac.createBiquadFilter();b.type=type;b.Q.value=q;b.frequency.value=f;s.connect(b);b.connect(env(t,a,d,p));s.start(t,Math.random());s.stop(t+a+d+.05)};
+ const pop=(f,at,p=.24)=>{tone(f*.62,at,.13,p,"triangle",f);tone(f,at+.03,.2,p*.6)};
+ const FX={
+  good:()=>[520,700,930].forEach((f,i)=>pop(f,i*.08)),
+  oops:()=>tone(330,0,.42,.24,"triangle",150),
+  done:()=>[440,554,659,880,659,880,1109].forEach((f,i)=>pop(f,i*.1)),
+  tap:()=>{tone(620,0,.05,.16,"triangle",820);noise(0,.015,.08,"highpass",3000,1,.001)},
+  hoot:()=>[0,.24].forEach(k=>{tone(415,k,.15,.1,"square",0,.01);tone(523,k,.15,.1,"square",0,.01)}),
+  tick:()=>noise(0,.03,.3,"bandpass",2100,5,.001),tock:()=>noise(0,.03,.3,"bandpass",1500,5,.001)};
+ const use=(to,f)=>{if(!ac||ac.state!=="running"&&!set().sound)return;out=to;try{f()}catch(e){}};
+ /* hadeda calls take a moment to make, so a background worker makes them */
+ let worker;const order=n=>{if(!worker)return;worker.postMessage(n)};
+ const calls=()=>{try{const code="const CALLS="+JSON.stringify(CALLS)+";const hadedaWave="+hadedaWave+";onmessage=e=>{const w=hadedaWave(e.data,44100);postMessage([e.data,w],[w.buffer])}";
+  worker=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));worker.onmessage=e=>{pool[e.data[0]]=e.data[1]};order("short");order("row")}catch(e){worker=null}};
+ const call=(name,p,to,soft)=>{const d=pool[name];if(!d||!ac)return false;pool[name]=null;order(name);const b=ac.createBuffer(1,d.length,44100),s=ac.createBufferSource(),g=ac.createGain();b.getChannelData(0).set(d);s.buffer=b;g.gain.value=p;let o=s;if(soft){o=ac.createBiquadFilter();o.type="lowpass";o.frequency.value=2200;s.connect(o)}o.connect(g);g.connect(to);s.start();return true};
+ const around=()=>{if(!ac||ac.state!=="running"||place!=="moot")return;const t=now();
+  if(t>birds){birds=t+1.2+Math.random()*3.2;const f=[2500,3100,2700,3400][Math.random()*4|0];use(bg,()=>{for(let i=0;i<3;i++)tone(f,i*.13,.08,.12,"sine",f*1.35,.01)})}
+  if(t>far){if(far&&!call("row",.42,bg,1))far=t+3;else far=t+35+Math.random()*30}};
+ const begin=()=>{
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+   try{ac=new A()}catch(e){ac=null;return}
+   all=ac.createGain();fx=ac.createGain();bg=ac.createGain();all.gain.value=0;fx.connect(all);bg.connect(all);all.connect(ac.destination);
+   const s=hiss(),b=ac.createBiquadFilter(),g=ac.createGain();b.type="lowpass";b.frequency.value=700;g.gain.value=.05;s.connect(b);b.connect(g);g.connect(bg);s.start();
+   const o=ac.createOscillator(),l=ac.createBiquadFilter(),q=ac.createGain(),w=ac.createOscillator(),wg=ac.createGain();o.type="sawtooth";o.frequency.value=52;l.type="lowpass";l.frequency.value=420;q.gain.value=0;w.frequency.value=17;wg.gain.value=.02;w.connect(wg);wg.connect(q.gain);o.connect(l);l.connect(q);q.connect(fx);o.start();w.start();eng={o,q,wg};
+   far=now()+14;timer=setInterval(around,400);calls()}
+  if(ac.state!=="running")ac.resume().catch(()=>{});level()};
+ return{begin,level,play:n=>use(fx,FX[n]),hadi:()=>call("short",.55,fx),place:p=>{place=p},
+  engine:(v,on)=>{if(!eng)return;const t=now();eng.o.frequency.setTargetAtTime(50+v*.55,t,.12);eng.q.gain.setTargetAtTime(on?.075+v*.0004:0,t,.15);eng.wg.gain.setTargetAtTime(on?.022:0,t,.15)},
+  hush:on=>{if(!ac)return;(on?ac.suspend():ac.resume()).catch(()=>{})},talk:on=>{talking=on;level()},state:()=>ac?ac.state:"none"};
+})();
+
+/* ===== APP: screens, buttons and the game loop ===== */
+const $=id=>document.getElementById(id),sheet=$("sheet"),road=$("road"),g=road.getContext("2d");
+let canSave=true;
+const readSave=()=>{try{return loadSave(localStorage.getItem(SAVE_KEY))}catch(e){canSave=false;return fresh()}};
+save=readSave();
+const store=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));canSave=true}catch(e){canSave=false}};
+const cfg=save.settings;
+if(!cfg.lang)cfg.lang=/^cs/i.test(navigator.language||"")?"cz":"en";
+const tr=o=>o[cfg.lang],T=k=>tr(UI[k]);
+const still=matchMedia("(prefers-reduced-motion:reduce)"),wideMq=matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px)");
+/* S = what is on the screen now */
+const S={screen:"home",scn:null,drive:null,paused:false,ask:false,msg:"",say:{},from:"home",tip:0,taps:0};
+const demo={t:0,ev:[],me:{s:640,x:-24,xt:-24,v:0,vt:62,yaw:0,ind:0,stopS:null},cars:[]};
+const said={};
+const line=(kind,id)=>{if(S.say.id!==id){const l=HADI[kind];let n=Math.random()*l.length|0;if(l.length>1&&n===said[kind])n=(n+1)%l.length;said[kind]=n;S.say={id,l:l[n]}}return S.say.l};
+const btn=(a,text,cls="mid",x="")=>`<button type="button" class="${cls}" data-a="${a}" ${x}>${text}</button>`;
+const main=(a,text)=>`<div class="foot">${btn(a,text,"big","data-main")}</div>`;
+const seg=(name,opts,cur)=>`<div class="seg" role="group" aria-label="${T(name)}">${opts.map(([v,t])=>`<button type="button" data-a="${name}:${v}" aria-pressed="${v===cur}">${t}</button>`).join("")}</div>`;
+const sw=(a,text,on)=>`<button type="button" class="sw" role="switch" aria-checked="${on}" data-a="${a}"><b>${text}</b><i></i></button>`;
+const status=id=>{const s=(save.drives[id]||{}).st;return s==="clean"?[ICON.yes,T("st_clean")]:s==="miss"?[ICON.oops,T("st_miss")]:[ICON.none,T("st_none")]};
+const h2=(t,tag="h2")=>`<${tag} tabindex="-1" id="top">${t}</${tag}>`;
+const says=l=>cfg.hadi?`<p class="says">Hadi: ${tr(l)}</p>`:"";
+const ruleBox=r=>`<div class="box"><h3>${tr(r.title)}</h3><p>${tr(r.rule)}</p></div>`+(r.local?`<div class="box local"><h3>${T("local")}</h3><p>${tr(r.local)}</p></div>`:"")+(cfg.explain==="compare"&&r.czech?`<div class="box cz"><h3>${T("czech")}</h3><p>${tr(r.czech)}</p></div>`:"");
+const readBtn=()=>TALK.ok?btn("read",TALK.on?T("stopRead"):T("read"),"mid",'id="readb"')+(cfg.lang==="cz"&&TALK.noCzech()?`<p class="small">${T("noVoice")}</p>`:""):"";
+
+const SCREENS={
+ home(){return{mood:S.say.l&&S.say.l.joke?"wink":"hello",html:h2(UI.name.en,"h1")+`<p>${T("tagline")}</p>`+says(line("hello","home"))+
+  `<h2>${T("drives")}</h2>`+DRIVES.map(d=>{const [i,t]=status(d.id);return`<button type="button" class="card" data-a="open:${d.id}"><b>${tr(d.title)}</b><span>${tr(d.text)}</span><span class="st">${i}${t}</span></button>`}).join("")+
+  `<div class="row">${btn("tips",T("tips"))}${btn("settings",T("settings"))}</div><div><h3>${T("later")}</h3><ul class="areas">${AREAS.filter(a=>a.stage>VERSION.stage).map(a=>`<li>${tr(a.title)}</li>`).join("")}</ul></div>`+(canSave?"":`<p class="box local">${T("noSave")}</p>`)}},
+ tip(){const t=TIPS.find(x=>x.id===S.tip);return{mood:"wait",html:h2(tr(t.title))+`<div class="pic">${PICS[t.pic]()}</div>`+t.text.map(p=>`<p>${tr(p)}</p>`).join("")+readBtn()+(S.scn?says(HADI.intro[0])+main("begin",T("goDrive")):main("tips",T("back")))}},
+ tips(){return{mood:"wait",html:h2(T("tips"))+TIPS.map(t=>`<button type="button" class="card" data-a="tip:${t.id}"><b>${tr(t.title)}</b>${save.tips[t.id]?`<span class="st">${ICON.yes}${T("seen")}</span>`:""}</button>`).join("")+main("home",T("back"))}},
+ settings(){return{mood:"wait",tall:1,html:h2(T("settings"))+
+  `<div class="set"><h3>${T("language")}</h3>${seg("language",[["en","English"],["cz","Čeština"]],cfg.lang)}</div><div class="set"><h3>${T("explain")}</h3>${seg("explain",[["sa",T("exSA")],["compare",T("exCZ")]],cfg.explain)}</div>`+
+  (TALK.ok?sw("autoRead",T("autoRead"),cfg.autoRead):"")+sw("sound",T("sound"),cfg.sound)+
+  `<label class="vol">${T("volFx")}<input type="range" id="fx" min="0" max="100" value="${cfg.fx}"></label><label class="vol">${T("volBg")}<input type="range" id="bg" min="0" max="100" value="${cfg.bg}"></label>`+
+  sw("dark",T("dark"),cfg.theme==="dark")+sw("hadi",T("hadiOn"),cfg.hadi)+
+  (S.ask?`<div class="box local"><p>${T("resetAsk")}</p><div class="row" style="margin-top:10px">${btn("resetNo",T("resetNo"))}${btn("resetYes",T("resetYes"))}</div></div>`:btn("reset",T("reset")))+(S.msg?`<p class="box ok" role="status">${T(S.msg)}</p>`:"")+
+  btn("closeSettings",T("back"),"big","data-main")+`<p class="small">${T("keys")}</p><button type="button" class="small" data-a="version" style="padding:12px 0;min-height:48px;font-weight:500;text-align:left">${T("version")} ${VERSION.no} (${VERSION.date})</button>`}},
+ pause(){return{mood:"wait",html:h2(T("paused"))+btn("resume",T("cont"),"big","data-main")+btn("restart",T("restart"),"mid",'style="width:100%"')+`<div class="row">${btn("settings",T("settings"))}${btn("home",T("home"))}</div>`}},
+ drive(){
+  const d=S.drive,scn=S.scn,p=d.point&&pointOf(scn,d),o=p&&d.pick&&pickOf(scn,d),rule=o&&RULES.find(r=>r.id===o.rule),n=scn.points.indexOf(p)+1,step=p?`<p class="small">${T("step").replace("{n}",n).replace("{m}",scn.points.length)}</p>`:"";
+  if(d.phase==="ask")return{mood:"wait",html:step+h2(tr(p.ask))+`<div class="opts">${p.options.map((o,i)=>`<button type="button" class="opt" data-a="pick:${o.id}"><i>${i+1}</i>${tr(o.text)}</button>`).join("")}</div>`};
+  if(d.phase==="timing")return{mood:"wait",html:step+h2(tr(p.ask))+btn("pick:go",T("go"),"big go","data-main")};
+  if(d.phase==="good"){const l=line("good","g"+d.asked+"."+d.miss);return{mood:l.joke?"wink":"happy",html:`<div class="head">${ICON.yes}${h2(T(p.kind==="timing"?"goodTime":"good"))}</div>`+ruleBox(rule)+says(l)+readBtn()+main("next",T("next"))}}
+  if(d.phase==="explain"){const l=line("oops","o"+d.asked+"."+d.miss),ok=p.options.find(x=>x.ok);return{mood:"oops",html:`<div class="head">${ICON.oops}${h2(T("oops"))}</div><p>${tr(o.result)}</p>`+ruleBox(rule)+`<div class="box ok"><h3>${T("rightChoice")}</h3><p>${p.kind==="timing"?T("rightWait"):tr(ok.text)}</p></div>`+says(l)+readBtn()+main("retry",T("retry"))}}
+  if(d.phase==="end"){const l=line("end","end");return{mood:l.joke?"wink":"happy",html:h2(T("endTitle"))+`<div class="head">${d.miss?ICON.oops:ICON.yes}<b>${T(d.miss?"st_miss":"st_clean")}</b></div><p>${T(d.miss?"endMiss":"endClean")}</p>`+says(l)+btn("home",T("home"),"big","data-main")+btn("restart",T("again"),"mid",'style="width:100%"')}}
+  const done=scn.points.filter((q,i)=>i<scn.points.findIndex(x=>x.id===d.last)+1).length;
+  return{mood:"wait",off:!wideMq.matches,html:h2(tr(scn.title))+`<div class="dots" role="img" aria-label="${done} / ${scn.points.length}">${scn.points.map((q,i)=>`<i class="${i<done?"on":""}"></i>`).join("")}</div><p>${T(cfg.hadi?"driving":"drivingNoHadi")}</p>`};
+ }
+};
+const view=()=>S.paused&&S.screen==="drive"?"pause":S.screen;
+let shown="",hideAt=0;
+function render(){
+ const name=view(),r=SCREENS[name](),key=name+(name==="drive"?S.drive.phase+S.drive.asked+"."+S.drive.miss:"")+(name==="tip"?S.tip:"");
+ document.documentElement.lang=cfg.lang==="cz"?"cs":"en";document.documentElement.dataset.theme=cfg.theme;document.querySelector("meta[name=theme-color]").content=cfg.theme==="dark"?"#2a2640":"#bfe4f5";document.title=T("name")+": "+T("tagline");
+ if(!(r.off&&shown&&key!==shown))sheet.innerHTML=r.html;        /* keep the old text while the panel slides away */
+ sheet.classList.toggle("off",!!r.off);sheet.classList.toggle("tall",!!r.tall);sheet.inert=!!r.off;
+ $("hadi").innerHTML=cfg.hadi&&!r.off?hadiArt(r.mood):"";document.body.classList.toggle("nohadi",!cfg.hadi);
+ $("hud").innerHTML=`<div class="lang" role="group" aria-label="${T("language")}">${[["en","EN"],["cz","CZ"]].map(([v,t])=>`<button type="button" data-a="language:${v}" aria-pressed="${cfg.lang===v}">${t}</button>`).join("")}</div><div class="space"></div>`+(name==="drive"?"":`<button type="button" class="round" data-a="dark" aria-label="${T("dark")}" aria-pressed="${cfg.theme==="dark"}">${ICON[cfg.theme==="dark"?"sun":"moon"]}</button>`)+`<button type="button" class="round" data-a="sound" aria-label="${T(cfg.sound?"soundOn":"soundOff")}" aria-pressed="${cfg.sound}">${cfg.sound?ICON.on:ICON.off}</button>`+(name==="drive"&&S.drive.phase!=="end"?`<button type="button" class="round" data-a="pause" aria-label="${T("pause")}">${ICON.pause}</button>`:"");
+ $("toast").innerHTML=name==="drive"&&S.drive.phase==="show"&&!pickOf(S.scn,S.drive).ok?`<span>${T("look")}</span>`:"";
+ if(key!==shown){shown=key;sheet.scrollTop=0;const t=$("top");if(t&&!r.off)t.focus({preventScroll:true})}
+ measure();
+}
+let sheetH=0;
+function measure(){const off=sheet.classList.contains("off");sheetH=wideMq.matches||off?0:sheet.offsetHeight;document.documentElement.style.setProperty("--sh",sheetH+"px")}
+
+/* read aloud: only the rule, never the jokes */
+const TALK={ok:"speechSynthesis"in window,on:false,
+ noCzech(){const v=speechSynthesis.getVoices();return v.length>0&&!v.some(x=>/^cs/i.test(x.lang))},
+ text(l){const name=view();if(name==="tip"){const t=TIPS.find(x=>x.id===S.tip);return[t.title,...t.text].map(o=>o[l]).join(". ")}
+  const d=S.drive,o=d&&d.pick&&pickOf(S.scn,d);if(!o)return"";const r=RULES.find(x=>x.id===o.rule);
+  return[o.result,r.title,r.rule,r.local].filter(Boolean).map(x=>x[l]).concat(cfg.explain==="compare"&&r.czech?[UI.czech[l]+": "+r.czech[l]]:[]).join(". ").replace(/([.!?])\. /g,"$1 ")},
+ start(){if(!this.ok)return;const l=cfg.lang==="cz"&&!this.noCzech()?"cz":"en",text=this.text(l);if(!text)return;speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=l==="cz"?"cs-CZ":"en-ZA";u.rate=.95;const v=speechSynthesis.getVoices();u.voice=(l==="cz"?v.find(x=>/^cs/i.test(x.lang)):v.find(x=>/^en.ZA/i.test(x.lang))||v.find(x=>/^en.GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang)))||null;
+  const id=this.id=(this.id||0)+1;u.onend=u.onerror=()=>{if(id===this.id)this.set(false)};this.set(true);speechSynthesis.speak(u)},
+ set(on){this.on=on;SND.talk(on);const b=$("readb");if(b)b.textContent=T(on?"stopRead":"read")},
+ stop(){if(this.ok&&this.on){this.id++;speechSynthesis.cancel();this.set(false)}}};
+if(TALK.ok)speechSynthesis.onvoiceschanged=()=>{if($("readb")&&!TALK.on)render()};
+
+/* what the buttons do */
+const beginDrive=()=>{S.drive=newDrive(S.scn);S.drive.last=null;S.screen="drive";S.paused=false};
+const ACT={
+ open(id){S.scn=DRIVES.find(d=>d.id===id);const t=(S.scn.tips||[])[0];if(t){S.tip=t;S.screen="tip";save.tips[t]=1;store()}else beginDrive()},
+ begin(){beginDrive()},tip(id){S.scn=null;S.tip=id;S.screen="tip";save.tips[id]=1;store()},tips(){S.scn=null;S.screen="tips"},
+ home(){S.scn=S.drive=null;S.paused=false;S.screen="home"},
+ settings(){S.from=S.screen;S.screen="settings";S.ask=false;S.msg="";S.taps=0},closeSettings(){S.screen=S.from==="settings"?"home":S.from},
+ pause(){S.paused=true},resume(){S.paused=false},restart(){beginDrive()},
+ pick(id){choose(S.scn,S.drive,id)},next(){S.drive.last=S.drive.point;next(S.drive)},retry(){retry(S.scn,S.drive)},
+ read(){TALK.on?TALK.stop():TALK.start()},
+ language(l){cfg.lang=l;store()},explain(m){cfg.explain=m;store()},autoRead(){cfg.autoRead=!cfg.autoRead;store()},hadi(){cfg.hadi=!cfg.hadi;store()},
+ dark(){cfg.theme=cfg.theme==="dark"?"light":"dark";store()},
+ sound(){cfg.sound=!cfg.sound;store();SND.level()},
+ reset(){S.ask=true;S.msg=""},resetNo(){S.ask=false},resetYes(){save.drives={};save.quiz={};save.tips={};store();S.ask=false;S.msg="resetDone"},
+ version(){if(++S.taps>=5){S.taps=0;review()}},closeReview(){$("page").hidden=true}};
+function act(a){
+ const i=a.indexOf(":"),name=i<0?a:a.slice(0,i),arg=i<0?undefined:a.slice(i+1);
+ if(name!=="read")TALK.stop();
+ SND.begin();if(name!=="pick"||arg!=="go")SND.play("tap");
+ ACT[name](arg);
+ if($("page").hidden)render();
+ SND.place("moot");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)act(b.dataset.a)});
+document.addEventListener("input",e=>{const k=e.target.id;if(k==="fx"||k==="bg"){cfg[k]=+e.target.value;store();SND.begin();SND.level()}});
+document.addEventListener("change",e=>{if(e.target.id==="fx")SND.play("good")});
+document.addEventListener("keydown",e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(!$("page").hidden){if(e.key==="Escape")act("closeReview");return}
+ const onDrive=view()==="drive";
+ if(e.key==="Escape"){if(view()==="pause")act("resume");else if(onDrive&&S.drive.phase!=="end")act("pause");else if(S.screen==="settings")act("closeSettings");else if(S.screen!=="home"&&!onDrive)act("home");return}
+ if(/^[1-4]$/.test(e.key)){const o=sheet.querySelectorAll(".opt")[e.key-1];if(o)act(o.dataset.a);return}
+ if((e.key===" "||e.key==="Enter")&&!(document.activeElement&&document.activeElement.matches("button,input"))){const m=sheet.querySelector("[data-main]");if(m&&!sheet.inert){e.preventDefault();act(m.dataset.a)}}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){TALK.stop();if(S.screen==="drive"&&S.drive.phase!=="end"&&!S.paused){S.paused=true;render()}SND.hush(true)}else if(SND.state()!=="none")SND.hush(false)});
+
+/* review screen: open it by tapping the version number five times */
+function review(){
+ const both=(o,f=x=>x)=>`<div class="two"><p lang="en">${f(o.en)}</p><p lang="cs">${f(o.cz)}</p></div>`,C={UI,HADI,RULES,TIPS,DRIVES,AREAS,QUIZ,CATALOGUE,VERSION},bad=checkContent(C),cov=coverage(C);
+ $("page").innerHTML=`<div class="in">${btn("closeReview","Close","big")}<h1>Review</h1><p>${RULES.filter(r=>r.status==="reviewed").length} of ${RULES.length} rules are reviewed. ${bad.length?"Problems found: "+bad.join("; "):"The automatic content check found no problems."}</p>
+ <h2>Rules</h2>${RULES.map(r=>`<div class="box ${r.status==="reviewed"?"ok":"local"}"><h3>${r.id}: ${r.status}</h3><p class="small">${r.items.join(", ")}. Source: ${r.source}</p>${both(r.title,x=>"<b>"+x+"</b>")}${both(r.rule)}${r.local?"<h3>What you will see</h3>"+both(r.local):""}${r.czech?"<h3>In Czechia</h3>"+both(r.czech):"<p class='small'>No Czech comparison.</p>"}</div>`).join("")}
+ <h2>Drives</h2>${DRIVES.map(d=>d.points.map(p=>`<div class="box"><h3>${d.title.en}, ${p.id}</h3>${both(p.ask)}${p.options.map(o=>`<div>${o.ok?"<b>Right</b>":"Wrong"} (${o.rule})${both(o.text)}${o.result?both(o.result):""}</div>`).join("")}</div>`).join("")).join("")}
+ <h2>Tip cards</h2>${TIPS.map(t=>`<div class="box"><h3>${t.id} (${t.item})</h3>${both(t.title,x=>"<b>"+x+"</b>")}${t.text.map(x=>both(x)).join("")}</div>`).join("")}
+ <h2>Hadi's lines</h2>${Object.entries(HADI).map(([k,l])=>`<div class="box"><h3>${k}</h3>${l.map(x=>both(x)).join("")}</div>`).join("")}
+ <h2>Topics (${cov.length})</h2><div class="wide"><table><tr><th>Topic</th><th>Stage</th><th>How</th><th>Taught in</th></tr>${cov.map(c=>`<tr><td>${c.id} ${c.topic}</td><td>${c.stage}</td><td>${c.how.split("").join(", ")}</td><td>${[...c.by.S,...c.by.Q,...c.by.T].join(", ")||(c.due?"<b>MISSING</b>":"later")}</td></tr>`).join("")}</table></div>${btn("closeReview","Close","big")}</div>`;
+ $("page").hidden=false;$("page").scrollTop=0;
+}
+
+/* the game loop */
+const cam={z:0,y:0,x:0};let last=0,phase="",tickAt=0,W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(3,window.devicePixelRatio||1);const side=wideMq.matches?$("skyside").offsetWidth||0:0;W=innerWidth-side;H=innerHeight;road.width=Math.round(W*dpr);road.height=Math.round(H*dpr);road.style.width=W+"px";road.style.height=H+"px";cam.z=0;render()}
+function aim(dt){
+ const wide=wideMq.matches,vis=H-sheetH,d=S.screen==="drive"&&S.drive,p=d&&d.point&&pointOf(S.scn,d),timing=p&&p.kind==="timing"&&d.phase!=="good";
+ const base=wide?Math.min(1.7,H/620):Math.min(W/400,1.5),need=!d?210:timing?p.clear+110:d.phase==="drive"?430:d.phase==="explain"||d.phase==="good"?215:330,z=Math.min(base,vis/need),y=vis-Math.min(vis*.3,(d?84:80)*z);
+ const k=cam.z&&!still.matches?Math.min(1,dt*4):1;cam.z=cam.z?cam.z+(z-cam.z)*k:z;cam.y=cam.y&&k<1?cam.y+(y-cam.y)*k:y;
+ return{x:W/2,y:cam.y,z:cam.z,w:W,h:H};
+}
+function advance(dt){
+ const d=S.drive,on=S.screen==="drive"&&d&&!S.paused;
+ if(on){
+  tick(S.scn,d,dt);
+  for(const e of d.sim.ev.splice(0))SND.play(e);
+  const key=d.phase+d.asked+"."+d.miss;
+  if(key!==phase){const was=phase;phase=key;
+   if(d.phase==="good")SND.play("good");if(d.phase==="explain")SND.play("oops");
+   if(d.phase==="end"&&was){record(save,S.scn.id,d.miss);store();SND.play("done");if(cfg.hadi)setTimeout(SND.hadi,900)}
+   render();
+   if(cfg.autoRead&&d.phase==="explain")TALK.start()}
+  const moving=d.ts>.5,me=d.sim.me;SND.engine(moving?me.v:0,true);
+  if(me.ind&&moving){const b=Math.floor(d.sim.t/.4);if(b!==tickAt){tickAt=b;SND.play(b%2?"tick":"tock")}}
+ }else{phase=S.screen==="drive"?phase:"";SND.engine(0,false);
+  if(S.screen!=="drive"&&!(S.from==="drive"&&S.screen==="settings")&&!still.matches){stepSim(demo,dt);if(demo.cars.length<1)demo.cars.push({id:"d",kind:["red","blue","white","green"][Math.random()*4|0],x:24,s:demo.me.s+900+Math.random()*900,v:60,vt:60})}}
+}
+const DEMO={petals:true};
+function frame(t){
+ const dt=Math.min(.05,(t-last)/1000||0);last=t;advance(dt);
+ const v=aim(dt),inDrive=S.drive&&S.scn,light=inDrive?S.scn.light:"gold",want=Math.min(4,Math.ceil((wideMq.matches?Math.min(1.7,H/620):Math.min(W/400,1.5))*dpr*2)/2);
+ loadSprites(light,want);
+ drawRoad(g,v,inDrive?S.drive.sim:demo,inDrive?{...S.scn,petals:S.scn.season==="spring"&&!still.matches&&!S.paused}:still.matches?{}:DEMO,light,t/1000,dpr,cfg.theme==="dark");
+ requestAnimationFrame(frame);
+}
+addEventListener("resize",resize);wideMq.addEventListener("change",resize);
+if(window.ResizeObserver)new ResizeObserver(()=>measure()).observe(sheet);
+window.SADS={S,save,cam,advance,act,view:()=>({W,H,sheetH,z:cam.z,y:cam.y}),sprites:()=>Object.keys(sprites).length};   /* used by the tests */
+resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
