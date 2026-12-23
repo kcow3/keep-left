@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1 (2026-12-22)
+- The neighbourhood stands still now and only the cars turn. Houses and trees no longer move around in a corner.
+- No more flashing: the picture keeps its place when a question appears or an answer is tapped, panels glide, and nothing on the screen is rebuilt without need.
+- The looking beam is one calm swing instead of three flashes.
+- Out of the driveway: the street now bends up to the main road, so the yield sign stands upright. No indicator in the bend, because the road itself turns.
+- After a right turn the car goes straight into its own lane instead of riding on the centre line first.
+- Two questions come a moment later, so the other stop sign and the green car are in view on small phones.
+- The indicator lamps and their ticking keep the same time.
+- Clearer words after a wrong choice at the two-way stop.
+
 ## 0.5.0 (2026-12-22)
 - Three new drives with real corners and junctions: Out of the driveway, One stop sign, and The two-way stop.
 - The picture turns with the car, a moment later. So left is always on the left.

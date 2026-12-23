@@ -32,7 +32,10 @@ button:focus-visible,input:focus-visible,h2:focus-visible,h1:focus-visible{outli
 #sheet.off{transform:translateY(110%)}
 #sheet>*+*{margin-top:12px}
 #skyside{display:none}
-#sheet.slim{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:24px;padding:12px 12px 12px 16px;box-shadow:0 3px 14px var(--drop)}
+#sheet{box-shadow:0 400px 0 400px var(--card)}#sheet.off{box-shadow:none}
+#note{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card);border-radius:24px;padding:12px 12px 12px 16px;box-shadow:0 3px 14px var(--drop);z-index:2;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .18s,transform .18s,visibility 0s .18s}
+#note.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s .2s,transform .25s .2s,visibility 0s .2s}
+#toast span,#hint{animation:in .22s ease-out}@keyframes in{from{opacity:0}}
 .note{display:flex;align-items:center;gap:12px}.note svg{flex:none;width:28px;height:28px}.note p{flex:1;font-size:16px;line-height:1.3}.note b{display:block;font-size:17px}.note .mid{padding:8px 14px}
 .hud-dots{align-self:center;background:var(--card);border-radius:14px;padding:8px 9px;gap:6px;box-shadow:0 2px 0 var(--drop)}.hud-dots i{width:11px;height:11px}.hud-dots i.now{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--jac)}
 #hint{position:fixed;right:calc(var(--sw) + 12px);top:68px;z-index:4;display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;left:12px;pointer-events:none}
@@ -82,13 +85,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 @media(min-width:900px),(orientation:landscape) and (max-height:520px){
  :root{--sw:min(46vw,430px);--px:26px;--pb:22px}
  #sheet,#sheet.tall{left:auto;width:var(--sw);top:168px;max-height:none;border-radius:26px 0 0 0;padding-top:26px}
- #sheet.off{transform:none}#sheet.slim{right:0;left:auto;bottom:0;box-shadow:none;padding:26px var(--px) var(--pb)}.note{align-items:flex-start;flex-wrap:wrap}
+ #sheet.off{transform:none}#sheet{box-shadow:none}#note{right:auto;left:14px;bottom:14px;width:min(430px,calc(100vw - var(--sw) - 28px))}
  #skyside{display:block;position:fixed;right:0;top:0;width:var(--sw);height:200px;background:var(--sky);z-index:1}
  #hadi{bottom:auto;top:12px;right:calc(var(--sw)/2 - 90px);width:176px;transition:none}
  body.nohadi #sheet{top:0;border-radius:0}
 }
 @media(orientation:landscape) and (max-height:520px){:root{--px:16px;--pb:14px}#sheet,#sheet.tall{top:0;border-radius:0;padding-top:14px}#hadi{display:none}.big.go{min-height:60px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -96,6 +99,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 <div id="skyside"></div>
 <div id="hud"></div>
 <div id="toast" role="status"></div>
+<div id="note" role="status"></div>
 <div id="hint"></div>
 <div id="hadi"></div>
 <main id="sheet" aria-live="polite"></main>
@@ -103,7 +107,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--jac);margin:0}
 <script id="content">
 /* ===== CONTENT: everything she reads. Change texts here, not in the game code. =====
    Every text has English (en) and Czech (cz). A rule or tip card is "draft" until it has been reviewed. */
-const VERSION={no:"0.5.0",date:"2026-12-22",stage:0};
+const VERSION={no:"0.5.1",date:"2026-12-22",stage:0};
 
 const UI={
  name:{en:"Keep Left",cz:"Keep Left"},
@@ -283,7 +287,7 @@ const DRIVES=[
      {id:"right",rule:"keep-left",text:{en:"The right side",cz:"Po pravé straně"},
       result:{en:"You would drive straight towards the oncoming cars. This driver had to stop for you.",cz:"Takhle pojedeš přímo proti ostatním autům. Tento řidič kvůli tobě musel zastavit."},
       then:[{do:"drive",lane:"R",v:90},{do:"spawn",id:"w",kind:"red",lane:"R",ahead:430,v:80},{do:"stuck"}]}]},
-   {id:"noline",kind:"choice",view:470,
+   {id:"noline",kind:"choice",
     ask:{en:"The line in the middle has ended, and a car is coming. Where do you drive?",cz:"Čára uprostřed skončila a proti tobě jede auto. Kudy pojedeš?"},
     hint:{en:"The line is gone. Is the rule gone too?",cz:"Čára zmizela. Zmizelo i pravidlo?"},
     options:[
@@ -319,36 +323,36 @@ const DRIVES=[
   title:{en:"Out of the driveway",cz:"Z vjezdu na silnici"},
   text:{en:"Pulling out, a yield sign, turning left",cz:"Výjezd, značka yield, odbočení doleva"},
   goal:{en:"Leave home, turn left, and left again at the main road.",cz:"Vyjeď z domova, odboč doleva a na hlavní silnici znovu doleva."},
-  /* home is at [0, 0]. The street runs west to the main road */
+  /* home is at [0, 0]. The street goes west, bends to the north and ends at the main road */
   map:{start:{path:"out",p:[0,-215]},
-   roads:[{a:[-760,0],b:[1100,0]},{a:[-760,-1100],b:[-760,1100]},{a:[0,-250],b:[0,0],drive:true}],
-   joints:[{at:[-760,0],arms:"NSE"},{at:[0,0],arms:"SEW",drive:true}],
-   lines:[{at:[-682,0],dir:-90,kind:"yield"}],signs:[{kind:"yield",at:[-640,-82],dir:-90,big:true}],
+   roads:[{a:[-310,0],b:[1100,0]},{arc:[-310,110],r:110,from:Math.PI/2,to:Math.PI},{a:[-420,110],b:[-420,620]},{a:[-1700,620],b:[1100,620]},{a:[0,-250],b:[0,0],drive:true}],
+   joints:[{at:[-420,620],arms:"SEW"},{at:[0,0],arms:"SEW",drive:true}],
+   lines:[{at:[-420,542],dir:0,kind:"yield"}],signs:[{kind:"yield",at:[-502,498],dir:0,big:true}],
    home:[["h0",-104,-158],["bush",-46,-196],["bush",46,-120],["jacBig",96,-150]],
-   paths:{out:[[0,-300],[0,-24,70],[-736,-24,76],[-736,-1100]],wrong:[[0,-300],[0,-24,70],[-773,-24,84],[-773,-190,300],[-784,-300,300],[-784,-1100]],
-    west:[[1100,-24],[-736,-24,76],[-736,-1100]],south:[[-736,1100],[-736,-1100]],north:[[-784,-1100],[-784,1100]]}},
+   paths:{out:[[0,-300],[0,-24,70],[-442,-24,150,1],[-444,596,76],[-1700,596]],wrong:[[0,-300],[0,-24,70],[-442,-24,150,1],[-444,633,84],[-610,633,300],[-720,644,300],[-1700,644]],
+    street:[[1100,-24],[-442,-24,150,1],[-444,596,76],[-1700,596]],west:[[1100,596],[-1700,596]],east:[[-1700,644],[1100,644]]}},
   steps:[
    {do:"go",v:45},
-   {do:"spawn",id:"blue",kind:"blue",path:"west",p:[760,-24],v:130},
+   {do:"spawn",id:"blue",kind:"blue",path:"street",p:[760,-24],v:130},
    {do:"stopAt",p:[0,-100]},
    {do:"until",id:"blue",p:[240,-24]},
    {do:"ask",point:"where"},
    {do:"to",p:[-120,-24]},
-   {do:"spawn",id:"white",kind:"white",path:"west",p:[520,-24],v:150,calm:true,stop:[-652,-24]},
-   {do:"to",p:[-360,-24]},
-   {do:"go",v:70},
-   {do:"to",p:[-470,-24]},
+   {do:"spawn",id:"white",kind:"white",path:"street",p:[520,-24],v:150,calm:true,stop:[-444,494]},
+   {do:"to",p:[-444,150]},
+   {do:"go",v:68},
+   {do:"to",p:[-444,250]},
    {do:"ask",point:"sign"},
-   {do:"to",p:[-570,-24]},
-   {do:"spawn",id:"red",kind:"red",path:"south",p:[-736,700],v:135},
-   {do:"until",id:"red",p:[-736,275]},
+   {do:"to",p:[-444,330]},
+   {do:"spawn",id:"red",kind:"red",path:"west",p:[290,596],v:135},
+   {do:"until",id:"red",p:[-172,596]},
    {do:"ask",point:"wait"},
    {do:"quiet"},
    {do:"ask",point:"line"},
-   {do:"to",p:[-736,-430]},
+   {do:"to",p:[-820,596]},
    {do:"finish"}],
   points:[
-   {id:"where",kind:"choice",wide:560,
+   {id:"where",kind:"choice",
     ask:{en:"You turn left out of the driveway. Where do you look first?",cz:"Z vjezdu odbočuješ doleva. Kam se podíváš nejdřív?"},
     hint:{en:"Think about which lane is closest to you. Where do its cars come from?",cz:"Který pruh máš nejblíž? A odkud v něm auta přijíždějí?"},
     options:[
@@ -360,19 +364,19 @@ const DRIVES=[
      {id:"mirror",rule:"look-right",text:{en:"Only the mirror, the street is quiet",cz:"Jen do zrcátka, ulice je klidná"},
       result:{en:"The street was not empty. A car was coming from your right.",cz:"Ulice nebyla prázdná. Zprava jelo auto."},
       then:[{do:"go",v:110},{do:"trouble"}]}]},
-   {id:"sign",kind:"choice",view:360,
+   {id:"sign",kind:"choice",
     ask:{en:"A yield sign ahead. What does it ask of you?",cz:"Před tebou je značka yield. Co po tobě chce?"},
     hint:{en:"It is a triangle, not an eight-sided stop sign. What is the difference?",cz:"Je to trojúhelník, ne osmihranná stopka. V čem je rozdíl?"},
     options:[
      {id:"stop",rule:"yield",text:{en:"Always stop fully",cz:"Vždy úplně zastavit"},
       result:{en:"That is a stop sign. Stopping for no reason here can surprise the car behind you.",cz:"To platí pro stopku. Zbytečné zastavení tu může překvapit auto za tebou."},
-      then:[{do:"stopAt",p:[-560,-24]},{do:"wait",t:.7},{do:"hoot",id:"white"},{do:"trouble"}]},
+      then:[{do:"stopAt",p:[-444,345]},{do:"wait",t:.7},{do:"hoot",id:"white"},{do:"trouble"}]},
      {id:"slow",ok:true,rule:"yield",text:{en:"Slow down, stop only if I need to",cz:"Zpomalit a zastavit, jen když musím"},
-      then:[{do:"go",v:48},{do:"stop",p:[-643,-24]}]},
+      then:[{do:"go",v:46},{do:"stop",p:[-444,503]}]},
      {id:"keep",rule:"yield",text:{en:"Keep my speed, others must let me in",cz:"Držet rychlost, ostatní mě musí pustit"},
       result:{en:"You are the one who gives way here.",cz:"Přednost tu dáváš ty."},
-      then:[{do:"go",v:75},{do:"spawn",id:"red",kind:"red",path:"south",p:[-736,720],v:200},{do:"trouble"}]}]},
-   {id:"wait",kind:"choice",wide:630,
+      then:[{do:"go",v:75},{do:"spawn",id:"red",kind:"red",path:"west",p:[480,596],v:200},{do:"trouble"}]}]},
+   {id:"wait",kind:"choice",
     ask:{en:"You are turning left. A car is coming from the right. What now?",cz:"Odbočuješ doleva. Zprava jede auto. Co teď?"},
     hint:{en:"Look at the lane you are turning into. Who is already in it?",cz:"Podívej se na pruh, do kterého odbočuješ. Kdo v něm už jede?"},
     options:[
@@ -380,7 +384,7 @@ const DRIVES=[
       result:{en:"It is in the lane you are about to enter.",cz:"Jede právě v pruhu, do kterého vjíždíš."},
       then:[{do:"go",v:90},{do:"trouble"}]},
      {id:"wait",ok:true,rule:"yield",text:{en:"Wait until it has passed",cz:"Počkám, až projede"},
-      then:[{do:"stop",p:[-643,-24]},{do:"until",id:"red",p:[-736,-130]},{do:"look",dirs:[1,-1]}]},
+      then:[{do:"stop",p:[-444,503]},{do:"until",id:"red",p:[-590,596]},{do:"look",dirs:[1,-1]}]},
      {id:"mine",rule:"yield",text:{en:"Go, I am on its left",cz:"Jedu, jsem od něj vlevo"},
       result:{en:"Your side does not matter here. The yield sign decides.",cz:"Na straně tady nezáleží. Rozhoduje značka yield."},
       then:[{do:"go",v:90},{do:"trouble"}]}]},
@@ -392,7 +396,7 @@ const DRIVES=[
       then:[{do:"go",v:85}]},
      {id:"wide",rule:"turn-lanes",text:{en:"Wide turn, far lane",cz:"Obloukem, do vzdálenějšího pruhu"},
       result:{en:"You ended up on the right, facing oncoming traffic.",cz:"Skončila jsi vpravo, v protisměru."},
-      then:[{do:"path",path:"wrong"},{do:"spawn",id:"green",kind:"green",path:"north",p:[-784,-720],v:120},{do:"go",v:80},{do:"trouble"}]}]}]},
+      then:[{do:"path",path:"wrong"},{do:"spawn",id:"green",kind:"green",path:"east",p:[-1180,644],v:120},{do:"go",v:80},{do:"trouble"}]}]}]},
  {id:"one-stop",stage:1,env:"moot",light:"day",season:"spring",rules:["stop-line","stop-plain","both-ways","turn-lanes"],
   title:{en:"One stop sign",cz:"Jedna stopka"},
   text:{en:"Only you stop, turning right",cz:"Zastavuješ jen ty, odbočení doprava"},
@@ -400,7 +404,7 @@ const DRIVES=[
   map:{start:{path:"right",p:[-24,-800],v:100},
    roads:[{a:[-1100,0],b:[1100,0]},{a:[0,-1300],b:[0,0]}],joints:[{at:[0,0],arms:"SEW"}],
    lines:[{at:[0,-78],dir:0,kind:"stop"}],signs:[{kind:"stop",at:[-82,-122],dir:0,big:true}],
-   paths:{right:[[-24,-1300],[-24,13,88],[150,13,300],[260,24,300],[1100,24]],cut:[[-24,-1300],[-24,-24,54],[1100,-24]],west:[[1100,-24],[-1100,-24]],east:[[-1100,24],[1100,24]]}},
+   paths:{right:[[-24,-1300],[-24,18,88],[150,18,300],[230,24,300],[1100,24]],cut:[[-24,-1300],[-24,-24,54],[1100,-24]],west:[[1100,-24],[-1100,-24]],east:[[-1100,24],[1100,24]]}},
   steps:[
    {do:"go",v:100},
    {do:"to",p:[-24,-360]},
@@ -411,7 +415,7 @@ const DRIVES=[
    {do:"stopAt",p:[-24,-100]},
    {do:"quiet"},
    {do:"spawn",id:"green",kind:"green",path:"west",p:[660,-24],v:120},
-   {do:"until",id:"green",p:[292,-24]},
+   {do:"until",id:"green",p:[256,-24]},
    {do:"ask",point:"green"},
    {do:"spawn",id:"blue",kind:"blue",path:"east",p:[-660,24],v:100},
    {do:"until",id:"blue",p:[-255,24]},
@@ -421,7 +425,7 @@ const DRIVES=[
    {do:"to",p:[440,24]},
    {do:"finish"}],
   points:[
-   {id:"sign",kind:"choice",view:340,
+   {id:"sign",kind:"choice",
     ask:{en:"A stop sign with no plate below it. What do you do?",cz:"Stopka bez tabulky pod ní. Co uděláš?"},
     hint:{en:"Look below the sign. Is there a number? And what does the word on it say?",cz:"Podívej se pod značku. Je tam číslo? A co je na ní napsáno?"},
     options:[
@@ -433,19 +437,19 @@ const DRIVES=[
      {id:"see",rule:"stop-line",text:{en:"Stop only if I see a car",cz:"Zastavím, jen když uvidím auto"},
       result:{en:"You must always stop here. The green car came into view too late.",cz:"Tady se zastavuje vždy. Zelené auto se objevilo příliš pozdě."},
       then:[{do:"go",v:75},{do:"spawn",id:"green",kind:"green",path:"west",p:[640,-24],v:200},{do:"trouble"}]}]},
-   {id:"green",kind:"choice",wide:670,
+   {id:"green",kind:"choice",
     ask:{en:"You have stopped. Green is coming from the right. What will it do?",cz:"Stojíš. Zprava jede zelené auto. Co udělá?"},
     hint:{en:"Does green have a stop sign on its side? Look for a line on its road.",cz:"Má zelené na své straně stopku? Hledej na jeho silnici čáru."},
     options:[
      {id:"turns",rule:"stop-plain",text:{en:"Stop too, then we take turns",cz:"Taky zastaví a budeme se střídat"},
       result:{en:"Taking turns only works where there is a 3 or a 4 below the stop sign.",cz:"Střídání platí jen tam, kde je pod stopkou číslo 3 nebo 4."},
-      then:[{do:"go",v:60},{do:"trouble"}]},
+      then:[{do:"go",v:44},{do:"trouble"}]},
      {id:"past",ok:true,rule:"stop-plain",text:{en:"Drive past, it has no stop sign",cz:"Projede, stopku nemá"},
       then:[{do:"until",id:"green",p:[-90,-24]}]},
      {id:"slow",rule:"stop-plain",text:{en:"Slow down and let me in",cz:"Zpomalí a pustí mě"},
       result:{en:"It has right of way and does not expect you to pull out.",cz:"Má přednost a nečeká, že vyjedeš."},
-      then:[{do:"go",v:60},{do:"trouble"}]}]},
-   {id:"left",kind:"choice",wide:620,
+      then:[{do:"go",v:44},{do:"trouble"}]}]},
+   {id:"left",kind:"choice",
     ask:{en:"The right is clear now. A car is coming from the left. You are turning right. Go?",cz:"Zprava je volno, zleva jede auto. Odbočuješ doprava. Pojedeš?"},
     hint:{en:"You are crossing one lane and joining the other. How many need to be clear?",cz:"Jeden pruh křížíš a do druhého vjíždíš. Kolik jich musí být volných?"},
     options:[
@@ -473,13 +477,13 @@ const DRIVES=[
   map:{start:{path:"up",p:[-24,-800],v:100},
    roads:[{a:[-1100,0],b:[1100,0]},{a:[0,-1300],b:[0,1300]}],joints:[{at:[0,0],arms:"NSEW"}],
    lines:[{at:[0,-78],dir:0,kind:"stop"},{at:[0,78],dir:180,kind:"stop"}],signs:[{kind:"stop",at:[-82,-122],dir:0,big:true},{kind:"stop",at:[80,118],dir:180}],
-   paths:{up:[[-24,-1300],[-24,1300]],west:[[1100,-24],[-1100,-24]],east:[[-1100,24],[1100,24]],opposite:[[24,1300],[24,-16,84],[-140,-16,300],[-240,-24,300],[-1100,-24]]}},
+   paths:{up:[[-24,-1300],[-24,1300]],west:[[1100,-24],[-1100,-24]],east:[[-1100,24],[1100,24]],opposite:[[24,1300],[24,-18,84],[-140,-18,300],[-220,-24,300],[-1100,-24]]}},
   steps:[
    {do:"spawn",id:"red",kind:"red",path:"up",p:[-24,-1010],v:105,calm:true,stop:[-24,-108]},
    {do:"go",v:100},
-   {do:"to",p:[-24,-360]},
+   {do:"to",p:[-24,-330]},
    {do:"go",v:65},
-   {do:"to",p:[-24,-235]},
+   {do:"to",p:[-24,-172]},
    {do:"ask",point:"who"},
    {do:"go",v:20},
    {do:"stopAt",p:[-24,-100]},
@@ -493,20 +497,20 @@ const DRIVES=[
    {do:"to",p:[-24,470]},
    {do:"finish"}],
   points:[
-   {id:"who",kind:"choice",view:470,
+   {id:"who",kind:"choice",
     ask:{en:"A crossroads. Your stop sign has no plate below it. Who else stops?",cz:"Křižovatka. Tvoje stopka nemá tabulku. Kdo další zastaví?"},
     hint:{en:"Look for the other stop sign. Which road is it on?",cz:"Najdi druhou stopku. Na které silnici stojí?"},
     options:[
      {id:"all",rule:"stop-two",text:{en:"Everyone, from all four sides",cz:"Všichni, ze všech čtyř stran"},
-      result:{en:"With no plate, cross traffic may not stop at all. The green car did not.",cz:"Bez tabulky auta napříč zastavovat nemusí. Zelené nezastavilo."},
-      then:[{do:"spawn",id:"green",kind:"green",path:"west",p:[720,-24],v:150},{do:"stopAt",p:[-24,-117]},{do:"wait",t:.4},{do:"go",v:60},{do:"trouble"}]},
+      result:{en:"With no plate, cross traffic does not have to stop. The green car did not.",cz:"Bez tabulky auta napříč zastavovat nemusí. Zelené nezastavilo."},
+      then:[{do:"spawn",id:"green",kind:"green",path:"west",p:[600,-24],v:150},{do:"stopAt",p:[-24,-117]},{do:"wait",t:.4},{do:"go",v:60},{do:"trouble"}]},
      {id:"opposite",ok:true,rule:"stop-two",text:{en:"The car opposite, but not cross traffic",cz:"Auto naproti, ale auta napříč ne"},
       short:{en:"The crossing road has no stop sign, so its cars keep going.",cz:"Silnice napříč stopku nemá, takže auta po ní jedou dál."},
       then:[{do:"spawn",id:"green",kind:"green",path:"west",p:[760,-24],v:150},{do:"stopAt",p:[-24,-117]},{do:"look",dirs:[1,-1,1]},{do:"until",id:"green",p:[-90,-24]}]},
      {id:"right",rule:"stop-two",text:{en:"Cars from the right go first, the left stops",cz:"Zprava mají přednost, zleva zastaví"},
       result:{en:"Cross traffic from both sides drives through without stopping.",cz:"Auta napříč projíždějí bez zastavení z obou stran."},
       then:[{do:"spawn",id:"green",kind:"green",path:"west",p:[640,-24],v:150},{do:"spawn",id:"blue",kind:"blue",path:"east",p:[-980,24],v:135},{do:"stopAt",p:[-24,-117]},{do:"until",id:"green",p:[-40,-24]},{do:"go",v:60},{do:"trouble"}]}]},
-   {id:"left",kind:"choice",wide:630,view:320,
+   {id:"left",kind:"choice",
     ask:{en:"You are going straight. The right is clear, a car is coming from the left. What now?",cz:"Jedeš rovně. Zprava je volno, zleva jede auto. Co teď?"},
     hint:{en:"Your car is longer than half this road. Where would its back end be?",cz:"Tvoje auto je delší než půlka téhle silnice. Kde by zůstal jeho zadek?"},
     options:[
@@ -518,7 +522,7 @@ const DRIVES=[
      {id:"go",rule:"both-ways",text:{en:"Go, it will stop for me",cz:"Jedu, zastaví mi"},
       result:{en:"It has no stop sign.",cz:"Stopku nemá."},
       then:[{do:"go",v:60},{do:"trouble"}]}]},
-   {id:"first",kind:"choice",view:320,
+   {id:"first",kind:"choice",
     ask:{en:"Both sides are clear. White stopped opposite after you and signals right. Who goes?",cz:"Z obou stran je volno. Bílé naproti zastavilo po tobě a bliká doprava. Kdo jede?"},
     hint:{en:"Two things count: who stopped first, and whose path crosses whose.",cz:"Důležité jsou dvě věci: kdo zastavil první a kdo komu kříží cestu."},
     options:[
@@ -716,7 +720,7 @@ function makePath(points){
   const back=bend[n][0]-bend[n][1]/Math.tan(th),x0=p[0]-Math.sin(h0)*back,s0=p[1]-Math.cos(h0)*back;
   const from=P[P.length-1].u+Math.hypot(x0-P[P.length-1].x,s0-P[P.length-1].s);
   for(const [q,z,y,k] of bend)add(x0+Math.sin(h0)*q+Math.cos(h0)*z*side,s0+Math.cos(h0)*q-Math.sin(h0)*z*side,h0+y*side,k*side);
-  if(th>.3)turns.push({from,to:from+len,dir:side});              /* a small move inside the lane is not a turn */
+  if(th>.3)turns.push({from,to:from+len,dir:p[3]?0:side});       /* a small move inside the lane is not a turn. p[3]: the road itself bends, so no indicator */
  }
  const e=points[points.length-1],l=P[P.length-1];add(e[0],e[1],dir(points[points.length-2],e),0);P[P.length-1].h=l.h;
  return{P,turns,len:P[P.length-1].u};
@@ -734,7 +738,7 @@ function uAt(path,p,kind){let best=1e9,at=0;for(let i=1;i<path.P.length;i++){con
 function place(scn,c){
  const path=pathOf(scn,c.path),q=along(path,c.u),r=rear(c.kind);
  c.x=q.x+Math.sin(q.h)*r;c.s=q.s+Math.cos(q.h)*r;c.yaw=q.h;c.steer=Math.atan(wheels(c.kind)*q.k);
- const t=path.turns.find(t=>c.u>t.from-190&&c.u<t.to-25);c.ind=t?t.dir:0;return c;
+ const t=path.turns.find(t=>t.dir&&c.u>t.from-190&&c.u<t.to-25);c.ind=t?t.dir:0;return c;
 }
 function newMapSim(scn){
  const m=scn.map.start,me={kind:"me",path:m.path,v:m.v||0,vt:m.v||0,stopU:null,blocked:false};me.u=uAt(pathOf(scn,m.path),m.p,"me");place(scn,me);
@@ -781,7 +785,7 @@ function mapStepDone(scn,c,d){
   case"trouble":return sim.cars.some(k=>k.hoot!=null&&k.hoot>=d.since&&sim.t-k.hoot>1.1)||sim.t-b.t>9;
   default:return true}
 }
-const LOOK=.62;
+const LOOK=.8;
 
 /* phases: drive -> ask or timing -> show -> drive (right choice) or explain (wrong choice) ... -> end */
 function newDrive(scn){
@@ -1005,12 +1009,15 @@ const SPR={
  poolA:[GARDEN.poolA,-38,-28,76,56],poolB:[GARDEN.poolB,-38,-28,76,56],tramp:[GARDEN.tramp,-26,-22,56,48],veg:[GARDEN.veg,-28,-21,56,42],braai:[GARDEN.braai,-28,-28,56,56],wash:[GARDEN.wash,-32,-32,64,36],dog:[GARDEN.dog,-20,-22,40,28],
  bird:[()=>lawnBird(),-26,-20,40,30],bush:[()=>bushArt(),-24,-22,48,28],p0:[()=>petalArt(1),-48,-48,96,96],p1:[()=>petalArt(2),-48,-48,96,96],tuft:[L=>tuftArt(L.tuft),0,0,240,240]};
 for(const k in VEH){SPR["v_"+k]=[VEH[k],-26,-44,52,88];const [w,h]=SIZE[k]||SIZE.car;SPR["s_"+k]=[L=>shade(L,R(-w,-h,w*2,h*2,9,SH),L.car),-26,-44,72,108]}
-let sprites={},spriteKey="";
-function loadSprites(light,res){
- const key=light+res;if(key===spriteKey)return;spriteKey=key;const made={};
- for(const k in SPR){const [f,x,y,w,h]=SPR[k],im=new Image(),W=Math.ceil(w*res),H=Math.ceil(h*res);
-  im.onload=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;c.getContext("2d").drawImage(im,0,0,W,H);made[k]={c,x,y,w,h};if(spriteKey===key)sprites[k]=made[k]};
-  im.src="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${x} ${y} ${w} ${h}">${f(LIGHT[light])}</svg>`)}
+let sprites={};const sets={};
+function loadSprites(light,res,show=true){
+ const key=light+res;let set=sets[key];
+ if(!set){set=sets[key]={made:{},left:Object.keys(SPR).length};
+  for(const k in sets)if(k!==key&&!k.endsWith(String(res)))delete sets[k];                       /* another screen size: the old pictures can go */
+  for(const k in SPR){const [f,x,y,w,h]=SPR[k],im=new Image(),W=Math.ceil(w*res),H=Math.ceil(h*res);
+   im.onload=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;c.getContext("2d").drawImage(im,0,0,W,H);set.made[k]={c,x,y,w,h};set.left--};
+   im.src="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${x} ${y} ${w} ${h}">${f(LIGHT[light])}</svg>`)}}
+ if(show&&(!set.left||!Object.keys(sprites).length||sprites===set.made))sprites=set.made;       /* change over only when every picture is ready */
 }
 
 /* the street is made block by block from a fixed recipe, so it always looks the same.
@@ -1071,7 +1078,7 @@ function drawRoad(g,v,sim,world,light,time,dpr,dark){
  g.fillStyle=L.line;let home=[];
  for(let s=Math.floor(from/27)*27;s<top;s+=27){const m=s+7;if(m<from+8||(world.noLine||[]).some(([a,b])=>m>a&&m<b))continue;g.fillRect(-1.7,-s-15,3.4,15)}
  if(world.deadEnd&&bot<-40){g.fillStyle=L.brick;for(const d of[-1,1])g.fillRect(d<0?-Math.min(hw,190):30,60,Math.min(hw,190)-30,8);g.fillStyle=L.pave;g.fillRect(-26,52,52,Math.max(0,-bot-52));g.fillStyle="#fff";g.fillRect(-32,54,7,20);g.fillRect(25,54,7,20);home=[["bush",48,-92],["bird",74,-116],["jacBig",-86,-124],["green",112,-150],["jac",170,-204],["h0",-120,-226]]}
- const blink=time%.8<.42,all=[...sim.cars.map(c=>({c,k:c.kind,x:c.x,s:c.s,a:c.parked?0:Math.PI})),{k:"me",x:me.x,s:me.s,a:me.yaw}];
+ const blink=Math.floor(time/.4)%2===0,all=[...sim.cars.map(c=>({c,k:c.kind,x:c.x,s:c.s,a:c.parked?0:Math.PI})),{k:"me",x:me.x,s:me.s,a:me.yaw}];
  for(const o of all)if(o.s<top+60&&o.s>bot-60){
   spr("s_"+o.k,o.x,o.s,o.c?0:o.a);
   if(!o.c)for(const w of[-1,1]){g.save();g.translate(o.x,-o.s);g.rotate(o.a);g.translate(w*16.5,-18.5);g.rotate(me.steer||0);g.fillStyle="#2f2f3a";g.beginPath();g.roundRect(-3.2,-7,6.4,14,3);g.fill();g.restore()}
@@ -1088,19 +1095,18 @@ function drawRoad(g,v,sim,world,light,time,dpr,dark){
 }
 
 /* ===== MAPS on the screen =====
-   The picture turns with the car, a moment later. So her left is always on the left, and she still sees the car turn.
-   Roads, walls and signs lie flat and turn with the map. Houses and trees stay upright. */
+   The neighbourhood stands still and only the cars turn. North is always up. */
 const maps=new WeakMap();
 function mapScene(scn){
  let m=maps.get(scn);if(m)return m;
  const M=scn.map,flat=[],tall=[],taken=[];let seed=scn.id.length*7919+scn.id.charCodeAt(0)*31;
  const r=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},one=l=>l[r()*l.length|0];
- const wideOf=q=>q.drive?26:48,off=(q,x,s)=>{const [ax,as]=q.a,[bx,bs]=q.b,X=Math.max(Math.min(ax,bx)-x,0,x-Math.max(ax,bx)),S=Math.max(Math.min(as,bs)-s,0,s-Math.max(as,bs));return Math.hypot(X,S)-wideOf(q)};
+ const wideOf=q=>q.drive?26:48,off=(q,x,s)=>{if(q.arc){const X=x-q.arc[0],S=s-q.arc[1],m=(q.from+q.to)/2;return X*Math.cos(m)>=0&&-S*Math.sin(m)>=0?Math.abs(Math.hypot(X,S)-q.r)-48:1e9}const [ax,as]=q.a,[bx,bs]=q.b,X=Math.max(Math.min(ax,bx)-x,0,x-Math.max(ax,bx)),S=Math.max(Math.min(as,bs)-s,0,s-Math.max(as,bs));return Math.hypot(X,S)-wideOf(q)};
  const clear=(x,s,room)=>M.roads.every(q=>off(q,x,s)>=room),corner=(x,s,room)=>M.joints.every(j=>Math.hypot(j.at[0]-x,j.at[1]-s)>=(j.drive?Math.min(room,120):room)),free=(x,s,z)=>taken.every(([a,b,c])=>Math.hypot(a-x,b-s)>c+z);
  const put=(k,x,s,z,a)=>{taken.push([x,s,z]);(a!=null||FLAT.has(k)?flat:tall).push({k,x,s,a})};
  let last=-1;const home=()=>{let n;do n=r()*HOUSES.length|0;while(n===last||n===0);return"h"+(last=n)};
  for(const [k,x,s] of M.home||[])put(k,x,s,/^h/.test(k)?66:24);
- for(const q of M.roads)if(!q.drive){                             /* properties along every street */
+ for(const q of M.roads)if(!q.drive&&!q.arc){                     /* properties along every street */
   const up=q.a[0]===q.b[0],from=Math.min(q.a[up?1:0],q.b[up?1:0]),to=Math.max(q.a[up?1:0],q.b[up?1:0]),at=(a,o)=>up?[q.a[0]+o,a]:[a,q.a[1]+o];
   for(const d of[-1,1])for(let a=from+30;a<to-150;a+=156){
    const mid=a+78,[hx,hs]=at(mid+r()*16-8,d*(152+r()*14)),wall=r()*6|0,gate=mid+44,joint=M.joints.some(j=>{const u=j.at[up?1:0],o=j.at[up?0:1]-(up?q.a[0]:q.a[1]);return Math.abs(o)<5&&u>a-(j.drive?60:175)&&u<a+156+(j.drive?60:175)&&(j.arms.includes(up?(d>0?"E":"W"):(d>0?"N":"S")))});
@@ -1113,17 +1119,17 @@ function mapScene(scn){
    const [tx,ts]=at(a+10+r()*20,d*(96+r()*8));if(clear(tx,ts,38)&&corner(tx,ts,215)&&free(tx,ts,16)){put(one(["jac","jacBig","jacPale","jac","green","lime"]),tx,ts,26);flat.push({k:"p0",x:tx+(up?-d*26:0),s:ts-(up?0:d*26)})}
    const [bx,bs]=at(gate-14,d*82);if(r()<.7&&corner(bx,bs,190)&&free(bx,bs,4))put(one(BUSH),bx,bs,10);
    const [cx,cs]=at(gate+16,d*(128+r()*20));if(r()<.35&&corner(cx,cs,210)&&free(cx,cs,18))put("v_"+one(["red","blue","white","green"]),cx,cs,26,up?-d*Math.PI/2:d>0?0:Math.PI)}}
- let x0=1e9,x1=-1e9,s0=1e9,s1=-1e9;for(const q of M.roads)for(const [x,s] of[q.a,q.b]){x0=Math.min(x0,x);x1=Math.max(x1,x);s0=Math.min(s0,s);s1=Math.max(s1,s)}
- for(let x=x0-500;x<x1+500;x+=112)for(let s=s0-300;s<s1+500;s+=112){                /* the gardens and houses behind */
+ let x0=1e9,x1=-1e9,s0=1e9,s1=-1e9;for(const q of M.roads)if(q.a)for(const [x,s] of[q.a,q.b]){x0=Math.min(x0,x);x1=Math.max(x1,x);s0=Math.min(s0,s);s1=Math.max(s1,s)}
+ for(let x=x0-500;x<x1+500;x+=112)for(let s=Math.min(s0-300,M.start.p[1]-950);s<s1+500;s+=112){                /* the gardens and houses behind */
   const X=x+r()*50,S=s+r()*50,k=r();if(!clear(X,S,150)||!corner(X,S,250))continue;
   if(k<.42&&free(X,S,62))put(home(),X,S,64);else if(k<.86&&free(X,S,26))put(k<.6?one(["jac","jacBig","jacPale"]):one(TREES),X,S,30);else if(free(X,S,40))put(one(["poolA","poolB","tramp","veg","braai"]),X,S,42)}
  for(const j of M.joints)if(!j.drive)for(const a of[-1,1])for(const b of[-1,1])if(clear(j.at[0]+a*150,j.at[1]+b*150,60)){const X=j.at[0]+a*128,S=j.at[1]+b*128;if(free(X+a*34,S+b*34,14))put(one(["bush","bushW","bushV"]),X+a*34,S+b*34,10)}   /* the corners stay open: only low flowers */
- m={flat,tall};maps.set(scn,m);return m;
+ tall.sort((a,b)=>b.s-a.s);m={flat,tall};maps.set(scn,m);return m;
 }
 /* the shape of all roads together. wide = extra width, for the pavement */
 function roadShape(M,wide,drives){
  const p=new Path2D();
- for(const q of M.roads){if(!!q.drive!==drives)continue;const w=(q.drive?26:48)+wide,[ax,as]=q.a,[bx,bs]=q.b;if(ax===bx)p.rect(ax-w,-Math.max(as,bs),2*w,Math.abs(bs-as));else p.rect(Math.min(ax,bx),-as-w,Math.abs(bx-ax),2*w)}
+ for(const q of M.roads){if(!!q.drive!==drives)continue;const w=(q.drive?26:48)+wide;if(q.arc){const [x,s]=q.arc;p.moveTo(x+(q.r+w)*Math.cos(q.from),-s+(q.r+w)*Math.sin(q.from));p.arc(x,-s,q.r+w,q.from,q.to);p.arc(x,-s,q.r-w,q.to,q.from,true);p.closePath();continue}const [ax,as]=q.a,[bx,bs]=q.b;if(ax===bx)p.rect(ax-w,-Math.max(as,bs),2*w,Math.abs(bs-as));else p.rect(Math.min(ax,bx),-as-w,Math.abs(bx-ax),2*w)}
  for(const j of M.joints){if(!!j.drive!==drives)continue;const [x,s]=j.at,r=(j.drive?36:60)-wide;
   for(const [dx,ds] of[[-1,-1],[-1,1],[1,-1],[1,1]])if(j.arms.includes(dx>0?"E":"W")&&j.arms.includes(ds>0?"N":"S")){
    const X=x+dx*((j.drive?26:48)+wide),Y=-(s+ds*(48+wide));p.moveTo(X+dx*r,Y);p.arcTo(X,Y,X,Y-ds*r,r);p.lineTo(X,Y);p.closePath()}}
@@ -1141,7 +1147,7 @@ function drawSign(g,o,L){
 }
 /* one car with its shadow, wheels, indicators and hooter. o: {k = drawing, x, s, a = direction, me, ind, c} */
 function drawCar(g,spr,o,sim,time){
- const blink=time%.8<.42;spr("s_"+o.k,o.x,o.s,o.a);
+ const blink=Math.floor(time/.4)%2===0;spr("s_"+o.k,o.x,o.s,o.a);
  if(o.k==="me")for(const w of[-1,1]){g.save();g.translate(o.x,-o.s);g.rotate(o.a);g.translate(w*16.5,-18.5);g.rotate(o.c.steer||0);g.fillStyle="#2f2f3a";g.beginPath();g.roundRect(-3.2,-7,6.4,14,3);g.fill();g.restore()}
  spr("v_"+o.k,o.x,o.s,o.a);const [w,h]=SIZE[o.k]||SIZE.car;g.save();g.translate(o.x,-o.s);g.rotate(o.a);
  if(blink&&o.c.ind){g.fillStyle="#ff9d1c";for(const b of[-1,1]){g.beginPath();g.arc(o.c.ind*(w-1),b*(h-4),4.6,0,7);g.fill()}}
@@ -1149,38 +1155,38 @@ function drawCar(g,spr,o,sim,time){
  if(o.c.hoot!=null&&sim.t-o.c.hoot<1.6){g.strokeStyle="#fff";g.lineWidth=3;g.lineCap="round";for(let k=0;k<3;k++){g.beginPath();g.arc(0,-h+4,18+k*9,-Math.PI/2-.62,-Math.PI/2+.62);g.stroke()}}
  g.restore();
 }
-/* view: {x,y = her car on the screen, z = scale, a = direction that is up}. extra: {ask, label, lines} */
+/* view: {x,y = her car on the screen, z = scale}. extra: {ask, label, lines} */
 function drawMap(g,v,sim,scn,light,time,dpr,dark,extra){
- const L=LIGHT[light],M=scn.map,me=sim.me,z=v.z,C=Math.cos(v.a),N=Math.sin(v.a),sc=mapScene(scn);
- const cx=v.cx??me.x,cs=v.cs??me.s,on=(x,s)=>{const X=x-cx,Y=-(s-cs);return[v.x+z*(X*C+Y*N),v.y+z*(-X*N+Y*C)]},seen=(x,s,m)=>{const [a,b]=on(x,s);return a>-m*z&&a<v.w+m*z&&b>-m*z&&b<v.h+m*z};
- const flat=()=>g.setTransform(dpr*z*C,-dpr*z*N,dpr*z*N,dpr*z*C,dpr*(v.x+z*(-cx*C+cs*N)),dpr*(v.y+z*(cx*N+cs*C)));
+ const L=LIGHT[light],M=scn.map,me=sim.me,z=v.z,sc=mapScene(scn);
+ const cx=v.cx??me.x,cs=v.cs??me.s,on=(x,s)=>[v.x+z*(x-cx),v.y-z*(s-cs)],seen=(x,s,m)=>{const [a,b]=on(x,s);return a>-m*z&&a<v.w+m*z&&b>-m*z&&b<v.h+m*z};
+ const flat=()=>g.setTransform(dpr*z,0,0,dpr*z,dpr*(v.x-z*cx),dpr*(v.y+z*cs));
  const spr=(k,x,s,a)=>{const p=sprites[k];if(!p)return;if(a){g.save();g.translate(x,-s);g.rotate(a);g.drawImage(p.c,p.x,p.y,p.w,p.h);g.restore()}else g.drawImage(p.c,x+p.x,-s+p.y,p.w,p.h)};
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=L.grass;g.fillRect(0,0,v.w,v.h);flat();
  const R0=Math.hypot(v.w,v.h)/z;for(let x=Math.floor((cx-R0)/240)*240;x<cx+R0;x+=240)for(let s=Math.floor((cs-R0)/240)*240;s<cs+R0;s+=240)if(seen(x+120,s-120,180))spr("tuft",x,s);
- for(const o of sc.flat)if(o.lawn&&seen(o.x,o.s,130)){g.fillStyle=o.lawn;g.fillRect(o.x-o.w/2,-o.s-o.h/2,o.w,o.h)}
+ for(const o of sc.flat)if(o.lawn&&seen(o.x,o.s,170)){g.fillStyle=o.lawn;g.fillRect(o.x-o.w/2,-o.s-o.h/2,o.w,o.h)}
  if(!M.shape)M.shape=[roadShape(M,12,false),roadShape(M,0,false),roadShape(M,0,true)];
  g.fillStyle=L.pave;g.fill(M.shape[0]);
  const pav=[L.pave,"#d3a083","#cbc9c6"];g.lineCap="butt";
- for(const o of sc.flat)if(o.drive!=null&&seen(o.x0,o.s0,140)){g.strokeStyle=pav[o.drive];g.lineWidth=28;const ux=Math.sign(o.x1-o.x0),us=Math.sign(o.s1-o.s0);g.beginPath();g.moveTo(o.x0+ux*18,-(o.s0+us*18));g.lineTo(o.x1,-o.s1);g.stroke();g.strokeStyle=L.pave;g.beginPath();g.moveTo(o.x0,-o.s0);g.lineTo(o.x0+ux*18,-(o.s0+us*18));g.stroke()}
+ for(const o of sc.flat)if(o.drive!=null&&seen(o.x0,o.s0,180)){g.strokeStyle=pav[o.drive];g.lineWidth=28;const ux=Math.sign(o.x1-o.x0),us=Math.sign(o.s1-o.s0);g.beginPath();g.moveTo(o.x0+ux*18,-(o.s0+us*18));g.lineTo(o.x1,-o.s1);g.stroke();g.strokeStyle=L.pave;g.beginPath();g.moveTo(o.x0,-o.s0);g.lineTo(o.x0+ux*18,-(o.s0+us*18));g.stroke()}
  g.fillStyle="#d3a083";g.fill(M.shape[2]);g.fillStyle=L.road;g.fill(M.shape[1]);
  /* the line in the middle stops before a junction */
  g.strokeStyle=L.line;g.lineWidth=3.4;g.setLineDash([15,12]);
- for(const q of M.roads)if(!q.drive){const up=q.a[0]===q.b[0],i=up?1:0,lo=Math.min(q.a[i],q.b[i]),hi=Math.max(q.a[i],q.b[i]),cut=M.joints.filter(j=>!j.drive&&Math.abs(j.at[1-i]-q.a[1-i])<2&&j.at[i]>=lo&&j.at[i]<=hi).map(j=>j.at[i]).sort((a,b)=>a-b);
+ for(const q of M.roads)if(q.arc){g.beginPath();g.arc(q.arc[0],-q.arc[1],q.r,q.from,q.to);g.stroke()}else if(!q.drive){const up=q.a[0]===q.b[0],i=up?1:0,lo=Math.min(q.a[i],q.b[i]),hi=Math.max(q.a[i],q.b[i]),cut=M.joints.filter(j=>!j.drive&&Math.abs(j.at[1-i]-q.a[1-i])<2&&j.at[i]>=lo&&j.at[i]<=hi).map(j=>j.at[i]).sort((a,b)=>a-b);
   let a=lo;for(const e of[...cut.map(k=>[k-84,k+84]),[hi,hi]]){if(e[0]>a+20){g.beginPath();if(up){g.moveTo(q.a[0],-a);g.lineTo(q.a[0],-e[0])}else{g.moveTo(a,-q.a[1]);g.lineTo(e[0],-q.a[1])}g.stroke()}a=e[1]}}
  for(const l of M.lines){g.save();g.translate(l.at[0],-l.at[1]);g.rotate(l.dir*Math.PI/180);g.strokeStyle=L.line;g.lineWidth=l.kind==="stop"?8:6;g.setLineDash(l.kind==="stop"?[]:[9,6]);g.beginPath();g.moveTo(-3,0);g.lineTo(-54,0);g.stroke();g.restore()}
  g.setLineDash([]);
- for(const o of sc.flat)if(o.wall!=null&&seen((o.x0+o.x1)/2,(o.s0+o.s1)/2,110)){const hedge=o.wall===3,thin=o.wall===2||o.wall===4,bar=(c,w,d)=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.beginPath();g.moveTo(o.x0,-o.s0);g.lineTo(o.x1,-o.s1);g.stroke()};
+ for(const o of sc.flat)if(o.wall!=null&&seen((o.x0+o.x1)/2,(o.s0+o.s1)/2,170)){const hedge=o.wall===3,thin=o.wall===2||o.wall===4,bar=(c,w,d)=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.beginPath();g.moveTo(o.x0,-o.s0);g.lineTo(o.x1,-o.s1);g.stroke()};
   bar("rgba(42,27,58,"+L.a+")",(hedge?14:9)+4);if(hedge){bar("#5fae57",13);bar("#7cc56d",7,[7,5])}else if(thin){bar(WALLS(L)[o.wall],2.4);bar(WALLS(L)[o.wall],7,[2.4,5])}else{bar(WALLS(L)[o.wall],7);bar("rgba(255,255,255,.3)",2)}g.setLineDash([])}
- for(const o of sc.flat)if(o.k&&seen(o.x,o.s,60))spr(o.k,o.x,o.s,o.a||0);
+ for(const o of sc.flat)if(o.k&&seen(o.x,o.s,90))spr(o.k,o.x,o.s,o.a||0);
  for(const o of M.signs)drawSign(g,o,L);
- if(extra.look){const e=extra.look;g.save();g.translate(me.x,-me.s);g.rotate(me.yaw+e.dir*1.22);const q=g.createRadialGradient(0,0,20,0,0,210);q.addColorStop(0,"rgba(255,244,190,"+.62*e.a+")");q.addColorStop(1,"rgba(255,244,190,0)");g.fillStyle=q;g.beginPath();g.moveTo(0,0);g.arc(0,0,210,-Math.PI/2-.42,-Math.PI/2+.42);g.closePath();g.fill();g.restore()}
+ if(extra.look){const e=extra.look;g.save();g.translate(me.x,-me.s);g.rotate(me.yaw+e.dir*1.22);const q=g.createRadialGradient(0,0,20,0,0,210);q.addColorStop(0,"rgba(255,244,190,"+.42*e.a+")");q.addColorStop(1,"rgba(255,244,190,0)");g.fillStyle=q;g.beginPath();g.moveTo(0,0);g.arc(0,0,210,-Math.PI/2-.42,-Math.PI/2+.42);g.closePath();g.fill();g.restore()}
  const badges=[];
  for(const l of extra.lines||[]){g.lineCap="round";g.lineJoin="round";for(const [c,w] of[["rgba(255,255,255,.95)",12],["#7a52bd",8]]){g.strokeStyle=c;g.lineWidth=w;g.setLineDash([1,17]);g.beginPath();l.pts.forEach(([x,s],i)=>i?g.lineTo(x,-s):g.moveTo(x,-s));g.stroke()}g.setLineDash([]);g.lineCap="butt";badges.push(l)}
  for(const c of sim.cars)if(seen(c.x,c.s,70))drawCar(g,spr,{k:c.kind,x:c.x,s:c.s,a:c.yaw,c},sim,time);
  drawCar(g,spr,{k:"me",x:me.x,s:me.s,a:me.yaw,c:me},sim,time);
  /* upright things, from the back to the front */
  g.setTransform(dpr,0,0,dpr,0,0);
- sc.tall.filter(o=>seen(o.x,o.s,90)).map(o=>[o,on(o.x,o.s)]).sort((a,b)=>a[1][1]-b[1][1]).forEach(([o,[x,y]])=>{const p=sprites[o.k];if(!p)return;const down=/^h\d/.test(o.k)?HOUSES[+o.k.slice(1)][1]/2:/^bush|aloe/.test(o.k)?6:18;g.drawImage(p.c,x+p.x*z,y+(p.y+down)*z,p.w*z,p.h*z)});
+ sc.tall.filter(o=>seen(o.x,o.s,130)).forEach(o=>{const [x,y]=on(o.x,o.s),p=sprites[o.k];if(!p)return;const down=/^h\d/.test(o.k)?HOUSES[+o.k.slice(1)][1]/2:/^bush|aloe/.test(o.k)?6:18;g.drawImage(p.c,x+p.x*z,y+(p.y+down)*z,p.w*z,p.h*z)});
  if(light==="gold"){const q=g.createLinearGradient(0,0,v.w,v.h);q.addColorStop(0,"rgba(255,211,107,.26)");q.addColorStop(.55,"rgba(255,157,92,.1)");q.addColorStop(1,"rgba(92,43,134,.18)");g.fillStyle=q;g.fillRect(0,0,v.w,v.h)}
  if(dark){g.fillStyle="rgba(28,20,58,.26)";g.fillRect(0,0,v.w,v.h)}
  g.textAlign="center";g.textBaseline="middle";
@@ -1314,11 +1320,15 @@ const SCREENS={
   if(d.phase==="end"){const l=line("end","end"),after=(scn.after||[]).map(id=>TIPS.find(t=>t.id===id));return{mood:l.joke?"wink":"happy",html:h2(T("endTitle"))+`<div class="head">${d.miss?ICON.oops:ICON.yes}<b>${T(d.miss?"st_miss":"st_clean")}</b></div>`+
    after.map(t=>`<button type="button" class="card" data-a="tip:${t.id}"><span>${T("tips")}</span><b>${tr(t.title)}</b></button>`).join("")+
    `<h3>${T("learned")}</h3><div class="list">${d.learned.map(id=>btn("why:"+id,tr(RULES.find(r=>r.id===id).title))).join("")}</div>`+says(l)+btn("restart",T("again"),"mid",'style="width:100%"')+main("home",T("home"))}}
-  if(d.note&&d.note.age<NOTE){const r=RULES.find(r=>r.id===d.note.rule);return{mood:"happy",slim:1,html:`<div class="note">${ICON.yes}<p><b>${tr(r.title)}</b>${d.note.first?tr(shortOf(d.note.rule,d.note.point)):""}</p>${btn("why:"+r.id,T("why"))}</div>`}}
-  return{mood:"wait",off:!wideMq.matches,html:h2(tr(scn.title))+`<p>${scn.goal?tr(scn.goal):T("watch")}</p>`};
+  return{mood:noteOn()?"happy":"wait",off:!wideMq.matches,html:h2(tr(scn.title))+`<p>${scn.goal?tr(scn.goal):T("watch")}</p>`};
  }
 };
 const NOTE=7,view=()=>S.screen==="drive"?S.why?"why":S.paused?"pause":"drive":S.screen;
+/* the slim note after a right choice lies on the road, away from the panel */
+const noteOn=()=>{const d=S.drive;return!!(d&&view()==="drive"&&(d.phase==="drive"||d.phase==="show")&&d.note&&d.note.age<NOTE)};
+const noteHtml=()=>{const n=S.drive.note,r=RULES.find(r=>r.id===n.rule);return`<div class="note">${ICON.yes}<p><b>${tr(r.title)}</b>${n.first?tr(shortOf(n.rule,n.point)):""}</p>${btn("why:"+r.id,T("why"))}</div>`};
+/* change a part of the page only when it is really different, so nothing flickers */
+const put=(el,html)=>{const k=html.replace(/hg\d+/g,"");if(el.has===k)return false;el.has=k;el.innerHTML=html;return true};
 /* where she is going: shown for a moment at the start of a drive */
 const goalOn=()=>{const d=S.drive;return!!(S.scn.goal&&small()&&d.phase==="drive"&&!d.asked&&d.sim.t<4.5)},small=()=>!wideMq.matches;
 const dots=()=>{const d=S.drive,m=S.scn.points.length,n=Math.min(m,d.done+(d.point?1:0));return`<div class="dots hud-dots" role="img" aria-label="${T("step").replace("{n}",Math.max(1,n)).replace("{m}",m)}">${S.scn.points.map((q,i)=>`<i class="${i<d.done?"on":i===d.done&&d.phase!=="end"?"now":""}"></i>`).join("")}</div>`};
@@ -1326,18 +1336,22 @@ let shown="";
 function render(){
  const name=view(),r=SCREENS[name](),key=name+(name==="drive"?S.drive.phase+S.drive.asked+"."+S.drive.miss:"")+(name==="why"?S.why:"")+(name==="tip"?S.tip:"");
  document.documentElement.lang=cfg.lang==="cz"?"cs":"en";document.documentElement.dataset.theme=cfg.theme;document.querySelector("meta[name=theme-color]").content=cfg.theme==="dark"?"#2a2640":"#bfe4f5";document.title=T("name")+": "+T("tagline");
- if(!(r.off&&shown&&key!==shown))sheet.innerHTML=r.html;        /* keep the old text while the panel slides away */
- sheet.classList.toggle("off",!!r.off);sheet.classList.toggle("slim",!!r.slim);sheet.classList.toggle("tall",!!r.tall);sheet.inert=!!r.off;
+ const was=sheet.classList.contains("off")||wideMq.matches?0:sheet.offsetHeight;
+ if(!(r.off&&shown))put(sheet,r.html);                            /* keep the old text while the panel slides away */
+ sheet.classList.toggle("off",!!r.off);sheet.classList.toggle("tall",!!r.tall);sheet.inert=!!r.off;
+ /* a panel that gets higher or lower glides to its new height */
+ if(was&&!r.off&&!still.matches){const d=sheet.offsetHeight-was;if(Math.abs(d)>3)sheet.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:260,easing:"ease-out"})}
+ {const on=noteOn(),n=$("note");if(on)put(n,noteHtml());n.classList.toggle("on",on);n.inert=!on}
  const ask=name==="drive"&&r.ask;
- $("hadi").innerHTML=cfg.hadi&&!r.off&&!(small()&&(r.slim||ask||r.mood==="oops"))?hadiArt(r.mood):"";
- $("hint").innerHTML=ask?`<button type="button" data-a="hint" aria-expanded="${S.hint}" aria-label="${T(S.hint?"hintHide":"hint")}">${cfg.hadi?hadiArt("wait"):"?"}</button>`+(S.hint?`<p role="status">${tr(r.ask.hint)}</p>`:""):"";document.body.classList.toggle("nohadi",!cfg.hadi);
- $("hud").innerHTML=`<div class="lang" role="group" aria-label="${T("language")}">${[["en","EN"],["cz","CZ"]].map(([v,t])=>`<button type="button" data-a="language:${v}" aria-pressed="${cfg.lang===v}">${t}</button>`).join("")}</div><div class="space"></div>`+(name==="drive"?dots()+`<div class="space"></div>`:"")+(name==="drive"?"":`<button type="button" class="round" data-a="dark" aria-label="${T("dark")}" aria-pressed="${cfg.theme==="dark"}">${ICON[cfg.theme==="dark"?"sun":"moon"]}</button>`)+`<button type="button" class="round" data-a="sound" aria-label="${T(cfg.sound?"soundOn":"soundOff")}" aria-pressed="${cfg.sound}">${cfg.sound?ICON.on:ICON.off}</button>`+(name==="drive"&&S.drive.phase!=="end"?`<button type="button" class="round" data-a="pause" aria-label="${T("pause")}">${ICON.pause}</button>`:"");
- $("toast").innerHTML=name!=="drive"?"":S.drive.phase==="show"&&!pick().ok?`<span>${T("look")}</span>`:goalOn()?`<span>${tr(S.scn.goal)}</span>`:"";
+ put($("hadi"),cfg.hadi&&!r.off&&!(small()&&(ask||r.mood==="oops"))?hadiArt(r.mood):"");
+ put($("hint"),ask?`<button type="button" data-a="hint" aria-expanded="${S.hint}" aria-label="${T(S.hint?"hintHide":"hint")}">${cfg.hadi?hadiArt("wait"):"?"}</button>`+(S.hint?`<p role="status">${tr(r.ask.hint)}</p>`:""):"");document.body.classList.toggle("nohadi",!cfg.hadi);
+ put($("hud"),`<div class="lang" role="group" aria-label="${T("language")}">${[["en","EN"],["cz","CZ"]].map(([v,t])=>`<button type="button" data-a="language:${v}" aria-pressed="${cfg.lang===v}">${t}</button>`).join("")}</div><div class="space"></div>`+(name==="drive"?dots()+`<div class="space"></div>`:"")+(name==="drive"?"":`<button type="button" class="round" data-a="dark" aria-label="${T("dark")}" aria-pressed="${cfg.theme==="dark"}">${ICON[cfg.theme==="dark"?"sun":"moon"]}</button>`)+`<button type="button" class="round" data-a="sound" aria-label="${T(cfg.sound?"soundOn":"soundOff")}" aria-pressed="${cfg.sound}">${cfg.sound?ICON.on:ICON.off}</button>`+(name==="drive"&&S.drive.phase!=="end"?`<button type="button" class="round" data-a="pause" aria-label="${T("pause")}">${ICON.pause}</button>`:""));
+ put($("toast"),name!=="drive"?"":S.drive.phase==="show"&&!pick().ok?`<span>${T("look")}</span>`:goalOn()?`<span>${tr(S.scn.goal)}</span>`:"");
  if(key!==shown){shown=key;sheet.scrollTop=0;const t=$("top");if(t&&!r.off)t.focus({preventScroll:true})}
  measure();
 }
 let sheetH=0;
-function measure(){const off=sheet.classList.contains("off");sheetH=wideMq.matches||off||sheet.classList.contains("slim")?0:sheet.offsetHeight;document.documentElement.style.setProperty("--sh",sheetH+"px")}
+function measure(){const off=sheet.classList.contains("off");sheetH=wideMq.matches||off?0:sheet.offsetHeight;document.documentElement.style.setProperty("--sh",sheetH+"px")}
 
 /* the voice. By itself it only says the short part, and never the same thing twice in one drive. The button reads everything */
 const TALK={ok:"speechSynthesis"in window,on:false,dead:false,parts:[],
@@ -1366,7 +1380,7 @@ const TALK={ok:"speechSynthesis"in window,on:false,dead:false,parts:[],
 if(TALK.ok)speechSynthesis.onvoiceschanged=()=>{if($("readb")&&!TALK.on)render()};
 
 /* what the buttons do */
-const beginDrive=()=>{S.drive=newDrive(S.scn);S.why=null;S.hint=false;S.screen="drive";S.paused=false;cam.a=null;cam.ox=cam.os=0};
+const beginDrive=()=>{S.drive=newDrive(S.scn);S.why=null;S.hint=false;S.screen="drive";S.paused=false;cam.z=0};
 const showTip=(id,from)=>{S.tip=id;S.tipFrom=from;S.screen="tip";save.tips[id]=1;store()};
 const ACT={
  open(id){S.scn=DRIVES.find(d=>d.id===id);const t=(S.scn.tips||[]).find(t=>!save.tips[t]);if(t)showTip(t,"start");else beginDrive()},
@@ -1418,17 +1432,23 @@ function review(){
 }
 
 /* the game loop */
-const cam={z:0,y:0,a:null,ox:0,os:0};let last=0,phase="",tickAt=0,W=0,H=0,dpr=1;
-function resize(){dpr=Math.min(3,window.devicePixelRatio||1);const side=wideMq.matches?$("skyside").offsetWidth||0:0;W=innerWidth-side;H=innerHeight;road.width=Math.round(W*dpr);road.height=Math.round(H*dpr);road.style.width=W+"px";road.style.height=H+"px";cam.z=0;render()}
+const cam={z:0,y:0,ox:0,os:0,scene:""};let last=0,phase="",tickAt=0,W=0,H=0,dpr=1;
+function resize(){const w0=W,d0=dpr,h0=H;dpr=Math.min(3,window.devicePixelRatio||1);const side=wideMq.matches?$("skyside").offsetWidth||0:0;W=innerWidth-side;H=innerHeight;if(W===w0&&H===h0&&dpr===d0)return;
+ road.width=Math.round(W*dpr);road.height=Math.round(H*dpr);road.style.width=W+"px";road.style.height=H+"px";if(W!==w0)cam.z=0;render();if(w0)paint(0,last)}
+/* moves softly to a new place: starts slowly and ends slowly */
+const glide=(k,to,dt,time)=>{const w=2/time,q=w*dt,e=1/(1+q+.48*q*q+.235*q*q*q),c=cam[k]-to,v=cam["v"+k]||0,n=(v+w*c)*dt;cam["v"+k]=(v-w*n)*e;cam[k]=to+(c+n)*e};
+/* her car keeps its place on the screen while she drives and chooses, so the picture never jumps. It only moves to show what went wrong */
 function aim(dt){
- const wide=wideMq.matches,vis=H-sheetH,d=S.screen==="drive"&&S.drive,p=d&&d.point&&pointOf(S.scn,d),timing=p&&p.kind==="timing"&&d.phase!=="explain",map=d&&S.scn.map;
- const base=wide?Math.min(1.7,H/620):Math.min(W/400,1.5),need=!d?210:timing?p.clear+110:d.phase==="drive"?430:map?(p&&d.phase!=="explain"&&p.view)||(d.phase==="explain"?wide?330:230:300):d.phase==="ask"&&p.view?p.view:d.phase==="explain"?230:330,z=Math.min(base,vis/need,map?W/(p&&p.wide||(p?500:430)):9),y=map&&d.phase==="explain"?(wide?0:58)+(vis-(wide?0:58))/2:d&&!wide&&!sheetH?vis-Math.max(190,vis*(map?.36:.27)):vis-Math.min(vis*.3,(d?84:80)*z);
- const k=cam.z&&!still.matches?Math.min(1,dt*4):1;cam.z=cam.z?cam.z+(z-cam.z)*k:z;cam.y=cam.y&&k<1?cam.y+(y-cam.y)*k:y;
- if(map){const to=d.sim.me.yaw;if(cam.a==null)cam.a=to;let q=to-cam.a;q=Math.atan2(Math.sin(q),Math.cos(q));cam.a=Math.abs(q)<.002||still.matches&&Math.abs(q)>1.4?to:cam.a+q*Math.min(1,dt*(d.phase==="ask"?5:1.5))}
- /* after a mistake the picture shows both cars: hers and the one that had to brake */
- let ox=0,os=0;if(map&&d.phase==="explain"){const me=d.sim.me,o=d.sim.cars.filter(c=>c.hoot!=null&&c.hoot>=d.since).sort((a,b)=>b.hoot-a.hoot)[0];if(o){ox=(o.x-me.x)/2;os=(o.s-me.s)/2}}
- cam.ox+=(ox-cam.ox)*k;cam.os+=(os-cam.os)*k;
- return{x:W/2,y:cam.y,z:cam.z,w:W,h:H,a:cam.a||0,cx:d?d.sim.me.x+cam.ox:0,cs:d?d.sim.me.s+cam.os:0};
+ const wide=wideMq.matches,vis=H-sheetH,d=S.screen==="drive"&&S.drive,p=d&&d.point&&pointOf(S.scn,d),map=d&&S.scn.map,top=wide?0:58,big=wide?1.7:1.5,back=d&&(d.phase==="explain"||d.phase==="end");let y,z,ox=0,os=0;
+ if(!d){z=Math.min(wide?Math.min(1.7,H/620):Math.min(W/400,1.5),vis/210);y=vis-Math.min(vis*.3,80*z)}
+ else if(back){z=Math.min(big,W/500,(vis-top)/(d.phase==="end"?170:225));y=top+(vis-top)/2;
+  const me=d.sim.me,o=d.phase==="explain"&&d.sim.cars.filter(c=>c.hoot!=null&&c.hoot>=d.since).sort((a,b)=>b.hoot-a.hoot)[0];if(o){ox=(o.x-me.x)/2;os=(o.s-me.s)/2}}   /* both cars: hers and the one that had to brake */
+ else if(map){y=H*(wide?.68:.36);z=Math.min(big,W/600,wide?H/560:9)}
+ else if(p&&p.kind==="timing"){y=H*(wide?.8:.6);z=Math.min(big,y/(p.clear+25))}
+ else{y=H*(wide?.76:.45);z=Math.min(big,W/400,(y-top)/400)}
+ const scene=d?"d":"m";if(!cam.z||still.matches||cam.scene!==scene){Object.assign(cam,{z,y,ox,os,vz:0,vy:0,vox:0,vos:0,scene})}
+ else for(const [k,to] of[["z",z],["y",y],["ox",ox],["os",os]])glide(k,to,dt,back?.38:.55);
+ return{x:W/2,y:cam.y+(map||!d?0:cam.os*cam.z),z:cam.z,w:W,h:H,cx:d?d.sim.me.x+cam.ox:0,cs:d?d.sim.me.s+cam.os:0};
 }
 function advance(dt){
  const d=S.drive,on=S.screen==="drive"&&d&&!S.paused;
@@ -1444,30 +1464,29 @@ function advance(dt){
   /* the slim note and the goal go away by themselves. The note stays while its sentence is read */
   if(d.note&&d.hold&&d.note.age>NOTE-1)d.note.age=NOTE-1;const now=(d.note&&d.note.age<NOTE?"n":"")+(goalOn()?"g":"");if(now!==S.shows){S.shows=now;render()}
   const me=d.sim.me,moving=d.ts>.5&&me.v>3;SND.engine(moving?me.v:0);
-  if(me.ind&&moving){const b=Math.floor(d.sim.t/.4);if(b!==tickAt){tickAt=b;SND.play(b%2?"tick":"tock")}}
+  if(me.ind&&moving){const b=Math.floor(performance.now()/400);if(b!==tickAt){tickAt=b;SND.play(b%2?"tick":"tock")}}
  }else{phase=S.screen==="drive"?phase:"";SND.engine(0);
   if(S.screen!=="drive"&&!(S.from==="drive"&&S.screen==="settings")&&!still.matches){stepSim(demo,dt);if(demo.cars.length<1)demo.cars.push({id:"d",kind:["red","blue","white","green"][Math.random()*4|0],x:24,s:demo.me.s+900+Math.random()*900,v:60,vt:60})}}
 }
-let now={x:0,y:0,z:1,a:0,cx:0,cs:0};
+let seenAs={x:0,y:0,z:1,cx:0,cs:0};
 const DEMO={petals:true};
 /* the ways she can choose, drawn on the road with the numbers of the answers */
 function wayLines(scn,d,p){return p.options.map((o,i)=>{const path=pathOf(scn,p.paths[o.id]),from=uAt(path,[d.sim.me.x,d.sim.me.s],"me")+21+44,pts=[];for(let u=from;u<from+205-i*38;u+=6){const q=along(path,u);pts.push([q.x,q.s])}return{n:i+1,pts,end:pts[pts.length-1]}})}
 function extras(scn,d){
  const e={},p=d.point&&pointOf(scn,d),me=d.sim.me,ask=d.phase==="ask";if(ask&&p.paths)e.lines=wayLines(scn,d,p);
- if(me.look){const n=(d.sim.t-me.look.from)/LOOK,i=Math.floor(n);if(i<me.look.dirs.length)e.look={dir:me.look.dirs[i],a:Math.sin((n-i)*Math.PI)}}
+ if(me.look){const n=(d.sim.t-me.look.from)/LOOK,i=Math.floor(n);const l=me.look.dirs;if(i<l.length){const q=Math.max(0,(n-i-.6)/.4),w=q*q*(3-2*q);e.look={dir:l[i]+((l[i+1]??l[i])-l[i])*w,a:Math.min(1,n*3,(l.length-n)*3)}}}
  cam.l=Math.max(0,Math.min(1,(cam.l||0)+(ask||d.sim.t<3.5?.06:-.04)));if(cam.l)Object.assign(e,{label:T("me"),labelA:cam.l});return e}
 
-function frame(t){
- const dt=Math.min(.05,(t-last)/1000||0);last=t;advance(dt);
- const v=now=aim(dt),inDrive=S.drive&&S.scn,light=inDrive?S.scn.light:"gold",want=Math.min(4,Math.ceil((wideMq.matches?Math.min(1.7,H/620):Math.min(W/400,1.5))*dpr*2)/2);
- loadSprites(light,want);
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;advance(dt);paint(dt,t);requestAnimationFrame(frame)}
+function paint(dt,t){
+ const v=seenAs=aim(dt),inDrive=S.drive&&S.scn,light=inDrive?S.scn.light:"gold",want=Math.min(3,Math.ceil((wideMq.matches?Math.min(1.7,H/620):Math.min(W/400,1.5))*dpr*2)/2);
+ loadSprites(light,want);loadSprites(light==="gold"?"day":"gold",want,false);
  if(inDrive&&S.scn.map)drawMap(g,v,S.drive.sim,S.scn,light,t/1000,dpr,cfg.theme==="dark",extras(S.scn,S.drive));
  else drawRoad(g,v,inDrive?S.drive.sim:demo,inDrive?{...S.scn,petals:S.scn.season==="spring"&&!still.matches&&!S.paused}:still.matches?{}:DEMO,light,t/1000,dpr,cfg.theme==="dark");
- requestAnimationFrame(frame);
 }
 addEventListener("resize",resize);wideMq.addEventListener("change",resize);
 if(window.ResizeObserver)new ResizeObserver(()=>measure()).observe(sheet);
-window.SADS={purr:SND.purr,scenery:i=>[...block(i).flat,...block(i).tall].filter(o=>o.k).map(o=>({k:o.k,x:o.x,s:o.s,car:o.a!=null,box:SPR[o.k]&&SPR[o.k].slice(1)})),S,save,cam,advance,act,wayLines,drawn:mapScene,at(x,s){const X=x-now.cx,Y=now.cs-s,C=Math.cos(now.a),N=Math.sin(now.a);return[now.x+now.z*(X*C+Y*N),now.y+now.z*(Y*C-X*N)]},view:()=>({W,H,sheetH,z:cam.z,y:cam.y,a:cam.a}),sprites:()=>Object.keys(sprites).length};   /* used by the tests */
+window.SADS={purr:SND.purr,scenery:i=>[...block(i).flat,...block(i).tall].filter(o=>o.k).map(o=>({k:o.k,x:o.x,s:o.s,car:o.a!=null,box:SPR[o.k]&&SPR[o.k].slice(1)})),S,save,cam,advance,act,wayLines,drawn:mapScene,at(x,s){const v=seenAs;return[v.x+v.z*(x-v.cx),v.y-v.z*(s-v.cs)]},view:()=>({W,H,sheetH,z:cam.z,y:cam.y}),sprites:()=>Object.keys(sprites).length};   /* used by the tests */
 resize();requestAnimationFrame(frame);
 }
 </script>
